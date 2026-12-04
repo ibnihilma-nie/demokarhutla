@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KARHUTLA INTEGRATED MANAGEMENT SYSTEM (KIMS) - Prototype</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forest: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#064e3b',
+              950: '#022c22',
+            },
+            emergency: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Pulse animation for active fire hotspots */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      70% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .hotspot-pulse {
+      animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-forest-800 selection:text-white">
+
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Modal Container for IFM Lifecycle Timeline & Details -->
+  <div id="ifm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-forest-950 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/30" id="modal-ifm-id">IFM-2026-001</span>
+          <div>
+            <h3 class="font-bold text-lg leading-tight" id="modal-ifm-title">Siklus Terintegrasi Kejadian Karhutla</h3>
+            <p class="text-xs text-slate-300" id="modal-ifm-subtitle">Pelacakan End-to-End: Prabencana → Saat Bencana → Pascabencana</p>
+          </div>
+        </div>
+        <button onclick="closeIFMModal()" class="p-2 rounded-lg hover:bg-white/10 transition text-slate-300 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <div class="p-6 overflow-y-auto space-y-6" id="modal-ifm-body">
+        <!-- Dynamic IFM Timeline Content -->
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs font-medium text-forest-800 bg-forest-50 border border-forest-200 px-2.5 py-1 rounded-md flex items-center gap-1.5">
+          <i data-lucide="git-merge" class="w-3.5 h-3.5"></i> Sistem Terintegrasi Antarmodul (IFM)
+        </span>
+        <div class="flex items-center gap-2" id="modal-ifm-actions">
+          <!-- Dynamic Quick Jump Buttons -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Wrapper -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-forest-950 text-slate-100 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 border-r border-forest-900 shrink-0">
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-forest-900 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-forest-700 flex items-center justify-center shadow-lg shadow-emerald-950/50 shrink-0">
+            <i data-lucide="flame-kindling" class="w-6 h-6 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm tracking-wide text-white leading-tight">KIMS INDONESIA</span>
+            </div>
+            <p class="text-[10px] text-emerald-300/90 font-medium leading-tight mt-0.5">Karhutla Integrated Management System</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-forest-900">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Demo Jury Quick Walkthrough Banner -->
+      <div class="mx-4 mt-4 p-3 rounded-xl bg-gradient-to-r from-forest-900 to-emerald-950 border border-emerald-700/40">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3 h-3"></i> Demo Alur Terpadu
+          </span>
+          <span class="text-[10px] font-mono bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded border border-amber-500/30">PROTOTYPE</span>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-relaxed mb-2.5">Uji keterhubungan 3 siklus bencana dalam 1 klik skenario:</p>
+        <div class="grid grid-cols-3 gap-1">
+          <button onclick="triggerJuryDemo(1)" class="text-[10px] font-semibold py-1.5 px-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200 hover:text-white border border-emerald-500/30 transition text-center">1. Cegah</button>
+          <button onclick="triggerJuryDemo(2)" class="text-[10px] font-semibold py-1.5 px-1 rounded-lg bg-orange-600/30 hover:bg-orange-600 text-orange-200 hover:text-white border border-orange-500/30 transition text-center">2. Tangani</button>
+          <button onclick="triggerJuryDemo(3)" class="text-[10px] font-semibold py-1.5 px-1 rounded-lg bg-teal-600/30 hover:bg-teal-600 text-teal-200 hover:text-white border border-teal-500/30 transition text-center">3. Pulihkan</button>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto" id="sidebar-nav">
+        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pusat Kendali</div>
+        
+        <button data-page="dashboard" onclick="navigateTo('dashboard')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition bg-forest-800 text-white shadow-sm">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 text-emerald-400"></i>
+          <span>Dashboard Utama</span>
+        </button>
+
+        <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Siklus IFM (3 Tahap)</div>
+
+        <button data-page="prevent" onclick="navigateTo('prevent')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <div class="flex items-center gap-3">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i>
+            <span>Pencegahan (PREVENT)</span>
+          </div>
+          <span class="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-800">Pra</span>
+        </button>
+
+        <button data-page="respond" onclick="navigateTo('respond')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <div class="flex items-center gap-3">
+            <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+            <span>Penanganan (RESPOND)</span>
+          </div>
+          <span id="nav-active-fire-badge" class="text-[10px] font-mono bg-orange-600 text-white px-1.5 py-0.5 rounded-full font-bold">2</span>
+        </button>
+
+        <button data-page="restore" onclick="navigateTo('restore')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <div class="flex items-center gap-3">
+            <i data-lucide="sprout" class="w-4 h-4 text-teal-400"></i>
+            <span>Pemulihan (RESTORE)</span>
+          </div>
+          <span class="text-[10px] font-mono bg-teal-950 text-teal-300 px-1.5 py-0.5 rounded border border-teal-800">Pasca</span>
+        </button>
+
+        <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Partisipasi & Spasial</div>
+
+        <button data-page="reporting" onclick="navigateTo('reporting')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <i data-lucide="megaphone" class="w-4 h-4 text-amber-400"></i>
+          <span>Pelaporan Masyarakat</span>
+        </button>
+
+        <button data-page="community" onclick="navigateTo('community')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+          <span>Komunitas dan Relawan</span>
+        </button>
+
+        <button data-page="map" onclick="navigateTo('map')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <i data-lucide="map-pinned" class="w-4 h-4 text-sky-400"></i>
+          <span>Peta Sebaran Karhutla</span>
+        </button>
+
+        <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Analitik & Tata Kelola</div>
+
+        <button data-page="analytics" onclick="navigateTo('analytics')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-400"></i>
+          <span>Data dan Analisis</span>
+        </button>
+
+        <button data-page="monev" onclick="navigateTo('monev')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-forest-900/80 hover:text-white transition">
+          <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400"></i>
+          <span>Monitoring dan Evaluasi</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer: Reset Simulation -->
+      <div class="p-4 border-t border-forest-900 bg-forest-950/90 space-y-2">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Status Sistem</span>
+          <span class="text-emerald-400 font-semibold flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> TERINTEGRASI</span>
+        </div>
+        <button onclick="resetDemoData()" class="w-full py-2 px-3 rounded-lg bg-forest-900 hover:bg-forest-800 text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-2 transition border border-forest-800">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Data Sistem
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      
+      <!-- TOP COMMAND HEADER -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          
+          <!-- Left: Mobile Menu Trigger + Breadcrumb / Page Title -->
+          <div class="flex items-center gap-3">
+            <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 id="header-page-title" class="text-base sm:text-lg font-bold text-slate-900">Dashboard Utama</h1>
+                <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> SISTEM OPERASIONAL TERPADU
+                </span>
+              </div>
+              <p id="header-page-subtitle" class="text-xs text-slate-500 hidden sm:block">Integrasi Prabencana, Tanggap Darurat, dan Pemulihan Ekosistem Karhutla Nasional</p>
+            </div>
+          </div>
+
+          <!-- Right: Role Switcher + Quick IFM Search -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- IFM Tracker Quick Trigger -->
+            <button onclick="openIFMModal('IFM-2026-002')" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 text-forest-800 border border-forest-200 text-xs font-semibold transition">
+              <i data-lucide="git-merge" class="w-3.5 h-3.5 text-forest-700"></i>
+              <span>Lacak Siklus IFM</span>
+            </button>
+
+            <!-- Role Simulation Switcher -->
+            <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <span class="text-[11px] font-semibold text-slate-500 pl-2 hidden sm:inline">Peran:</span>
+              <select id="role-switcher" onchange="changeUserRole(this.value)" class="bg-white text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest-600 cursor-pointer">
+                <option value="ADMIN">🛡️ Admin / Petugas (BPBD & Manggala Agni)</option>
+                <option value="MASYARAKAT">🌱 Masyarakat / Relawan MPA</option>
+                <option value="PEMERINTAH">🏛️ Pemerintah / Instansi Pengambil Kebijakan</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Context Banner -->
+        <div id="role-banner" class="mt-2.5 px-3 py-1.5 rounded-lg bg-forest-50 border border-forest-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-forest-900">
+            <i data-lucide="shield-check" class="w-4 h-4 text-forest-700 shrink-0"></i>
+            <span id="role-banner-text"><strong>Mode Admin / Petugas:</strong> Anda memiliki akses penuh untuk memverifikasi laporan masyarakat, menugaskan tim pemadaman, dan menginisiasi program rehabilitasi.</span>
+          </div>
+          <span class="text-[11px] font-mono text-forest-700 font-semibold" id="role-badge-pill">AKSES PENUH OPERASIONAL</span>
+        </div>
+      </header>
+
+      <!-- MAIN CONTENT CONTAINER -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+        <!-- Views will be rendered dynamically here -->
+      </main>
+
+      <!-- FOOTER DISCLAIMER -->
+      <footer class="bg-white border-t border-slate-200 px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div>
+          <span class="font-bold text-slate-700">KARHUTLA INTEGRATED MANAGEMENT SYSTEM (KIMS)</span> — Platform Digital Penanggulangan Karhutla Berbasis Integrated Fire Management.
+        </div>
+        <div class="flex items-center gap-2 text-forest-800 font-medium">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Ekosistem Digital Terintegrasi: <strong>PREVENT • RESPOND • RESTORE</strong></span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC & STATE -->
+  <script>
+    // =========================================================================
+    // 1. INITIAL DEMO DATA & INTEGRATED FIRE MANAGEMENT (IFM) DATA MODEL
+    // =========================================================================
+    const STORAGE_KEY = 'kims_prototype_state_v1';
+
+    const defaultState = {
+      currentPage: 'dashboard',
+      currentRole: 'ADMIN', // ADMIN | MASYARAKAT | PEMERINTAH
+      selectedPreventRegionId: 'REG-01',
+      mapFilters: {
+        provinsi: 'ALL',
+        ekosistem: 'ALL',
+        risiko: 'ALL',
+        status: 'ALL'
+      },
+      // Master Integrated Fire Management (IFM) Incidents linking PREVENT -> RESPOND -> RESTORE
+      ifmRecords: [
+        {
+          id: 'IFM-2026-001',
+          regionId: 'REG-01',
+          lokasi: 'Desa Rimbo Panjang, Kec. Tambang, Kab. Kampar',
+          provinsi: 'Riau',
+          kabupaten: 'Kampar',
+          koordinat: '0.4512° N, 101.2841° E',
+          mapX: 23,
+          mapY: 42,
+          ekosistem: 'Gambut',
+          tingkatRisiko: 'Sangat Tinggi',
+          statusSiklus: 'RESTORE', // PREVENT | RESPOND | RESTORE
+          luasTerdampakHa: 42.5,
+          tingkatKerusakan: 'Berat (Gambut Terbakar 40-60 cm)',
+          kondisiVegetasi: 'Semak belukar & akasia terbakar 78%, kanal mengering sebelum pembasahan.',
+          dampakMasyarakat: '48 KK terdampak kabut asap ringan, 12 ha kebun karet warga terganggu.',
+          // Prevent Info
+          preventInfo: {
+            tmaGambut: '-85 cm (Kritis)',
+            kelembapan: '31%',
+            fwiIndex: 'Ekstrem (88/100)',
+            patroliTerakhir: 'MPA Rimbo Lestari (2 hari sebelum kejadian)',
+            rekomendasi: 'Operasi pembasahan gambut (rewetting) melalui sekat kanal & patroli terpadu harian.'
+          },
+          // Respond Info
+          respondInfo: {
+            waktuLaporan: '2026-11-18 13:20 WIB',
+            pelapor: 'Suryadi (Ketua MPA Rimbo Lestari)',
+            deskripsi: 'Asap tebal putih kecokelatan muncul dari lahan gambut semak belukar dekat kanal sekunder 3.',
+            statusVerifikasi: 'Terverifikasi',
+            instansiDitugaskan: 'BPBD Kab. Kampar, Manggala Agni Daops Pekanbaru, TNI/Polri',
+            timDikerahkan: '3 Regu Pemadam (45 Personel) + 2 Unit Pompa Apung',
+            statusMobilisasi: 'Selesai Bertugas',
+            statusPemadaman: 'Padam Total & Pendinginan Selesai',
+            perkembangan: 'Api berhasil dipadamkan dalam 36 jam. Sekat kanal ditutup untuk menaikkan TMA menjadi -35 cm.'
+          },
+          // Restore Info
+          restoreInfo: {
+            programId: 'REHAB-2026-01',
+            namaProgram: 'Rewetting & Revegetasi Gambut Rimbo Panjang',
+            jenisIntervensi: 'Pembangunan 4 Sekat Kanal & Penanaman 5.000 Bibit Jelutung & Pulai Rawa',
+            bibitDitanam: 5000,
+            bibitBertahan: 4450,
+            persenKeberhasilan: 89,
+            tutupanVegetasiAwal: '18%',
+            tutupanVegetasiKini: '64%',
+            statusPemulihan: 'Berjalan Baik (Fase Pemeliharaan)',
+            pemulihanEkonomi: 'Bantuan 30 paket budidaya lebah kelulut & paludikultur nanas gambut untuk 48 KK.',
+            evaluasi: 'TMA stabil di -32 cm. Tingkat hidup bibit melampaui target 80%.'
+          },
+          timeline: [
+            { stage: 'PREVENT', date: '10 Nov 2026', title: 'Deteksi Risiko Tinggi Gambut', desc: 'Sistem mendeteksi TMA -85 cm & hari tanpa hujan 14 hari. Peringatan dini dikirim ke Desa Rimbo Panjang.' },
+            { stage: 'PREVENT', date: '16 Nov 2026', title: 'Patroli Pencegahan MPA', desc: 'MPA Rimbo Lestari melakukan patroli rutin & pengecekan embung air.' },
+            { stage: 'RESPOND', date: '18 Nov 2026', title: 'Pelaporan Kebakaran Masyarakat', desc: 'Suryadi melaporkan titik api awal melalui KIMS beserta foto lapangan.' },
+            { stage: 'RESPOND', date: '18 Nov 2026', title: 'Verifikasi & Mobilisasi Tim', desc: 'Admin memverifikasi laporan (12 menit). Manggala Agni & BPBD Kampar dikerahkan.' },
+            { stage: 'RESPOND', date: '20 Nov 2026', title: 'Pemadaman & Mopping Up Selesai', desc: 'Kebakaran padam total. Luas terbakar tercatat 42,5 Ha.' },
+            { stage: 'RESTORE', date: '25 Nov 2026', title: 'Pemetaan Kerusakan & Aktivasi Rehabilitasi', desc: 'Otomatis masuk modul RESTORE. Program rewetting & penanaman 5.000 bibit lokal dimulai.' },
+            { stage: 'RESTORE', date: '03 Des 2026', title: 'Monitoring Pemulihan Ekosistem', desc: 'Survival rate tanaman 89%, 48 KK menerima pendampingan ekonomi paludikultur.' }
+          ]
+        },
+        {
+          id: 'IFM-2026-002',
+          regionId: 'REG-02',
+          lokasi: 'Desa Tumbang Nusa, Kec. Jabiren Raya, Kab. Pulang Pisau',
+          provinsi: 'Kalimantan Tengah',
+          kabupaten: 'Pulang Pisau',
+          koordinat: '2.3418° S, 114.1120° E',
+          mapX: 48,
+          mapY: 54,
+          ekosistem: 'Gambut',
+          tingkatRisiko: 'Sangat Tinggi',
+          statusSiklus: 'RESPOND',
+          luasTerdampakHa: 18.4,
+          tingkatKerusakan: 'Sedang (Dalam Penanganan Aktif)',
+          kondisiVegetasi: 'Hutan rawa gambut sekunder dan pakis-pakisan terbakar sebagian.',
+          dampakMasyarakat: 'ISPU meningkat ke level Tidak Sehat (142). Posko kesehatan desa disiagakan.',
+          preventInfo: {
+            tmaGambut: '-92 cm (Sangat Kritis)',
+            kelembapan: '28%',
+            fwiIndex: 'Ekstrem (92/100)',
+            patroliTerakhir: 'Brigade Pemuda Kahayan (1 hari sebelum kejadian)',
+            rekomendasi: 'Aktivasi pompa hidran gambut, penyekatan kanal, dan larangan pembakaran total.'
+          },
+          respondInfo: {
+            waktuLaporan: '04 Des 2026 07:45 WIB',
+            pelapor: 'Rina Marlina (Relawan Pemuda Desa)',
+            deskripsi: 'Api menjalar cepat di semak gambut kering sisi timur jalan trans Kalimantan akibat angin kencang.',
+            statusVerifikasi: 'Terverifikasi',
+            instansiDitugaskan: 'BPBD Pulang Pisau, Manggala Agni Daops Kapuas, Satgas Udara',
+            timDikerahkan: '4 Regu Darat (60 Personel) + 1 Helikopter Water Bombing',
+            statusMobilisasi: 'Sedang Beroperasi di Lapangan',
+            statusPemadaman: 'Dalam Pemadaman (65% Terkendali)',
+            perkembangan: 'Kepala api di sisi utara berhasil dipotong sekat bakar. Pemadaman sisi timur masih berlangsung.'
+          },
+          restoreInfo: null,
+          timeline: [
+            { stage: 'PREVENT', date: '28 Nov 2026', title: 'Peringatan Dini Kekeringan Gambut', desc: 'Anomali cuaca kering memicu status Siaga Darurat di Kab. Pulang Pisau.' },
+            { stage: 'PREVENT', date: '03 Des 2026', title: 'Patroli & Sosialisasi Tanpa Bakar', desc: 'Brigade Pemuda Kahayan memasang papan peringatan bahaya karhutla.' },
+            { stage: 'RESPOND', date: '04 Des 2026', title: 'Laporan Darurat Kebakaran Masuk', desc: 'Relawan melaporkan kepulan asap tebal dan kobaran api di Tumbang Nusa.' },
+            { stage: 'RESPOND', date: '04 Des 2026', title: 'Verifikasi & Operasi Pemadaman Terpadu', desc: 'Laporan terverifikasi. BPBD & Manggala Agni melakukan pemadaman darat & water bombing.' }
+          ]
+        },
+        {
+          id: 'IFM-2026-003',
+          regionId: 'REG-03',
+          lokasi: 'Desa Pedamaran Timur, Kec. Pedamaran, Kab. Ogan Komering Ilir',
+          provinsi: 'Sumatera Selatan',
+          kabupaten: 'Ogan Komering Ilir',
+          koordinat: '3.4120° S, 104.8912° E',
+          mapX: 28,
+          mapY: 61,
+          ekosistem: 'Padang Rumput & Lahan Terbuka',
+          tingkatRisiko: 'Tinggi',
+          statusSiklus: 'RESPOND',
+          luasTerdampakHa: 9.2,
+          tingkatKerusakan: 'Ringan - Sedang (Dalam Penanganan)',
+          kondisiVegetasi: 'Padang rumput purun tikus dan semak rawa kering.',
+          dampakMasyarakat: 'Jarak pandang jalan desa menurun menjadi 400 meter pada pagi hari.',
+          preventInfo: {
+            tmaGambut: '-55 cm (Rawa Mineral)',
+            kelembapan: '35%',
+            fwiIndex: 'Tinggi (76/100)',
+            patroliTerakhir: 'MPA Pedamaran Jaya (3 hari lalu)',
+            rekomendasi: 'Pembersihan serasah kering (fuel management) & sekat bakar keliling lahan pertanian.'
+          },
+          respondInfo: {
+            waktuLaporan: '04 Des 2026 08:30 WIB',
+            pelapor: 'Hendra Saputra (Petani / Warga Desa)',
+            deskripsi: 'Api terlihat di padang rumput kering dekat batas perkebunan rakyat.',
+            statusVerifikasi: 'Menunggu Verifikasi',
+            instansiDitugaskan: 'Menunggu Penugasan Admin',
+            timDikerahkan: 'MPA Desa Pedamaran (Pemantauan Awal)',
+            statusMobilisasi: 'Siaga di Posko Desa',
+            statusPemadaman: 'Menunggu Verifikasi & Komando',
+            perkembangan: 'Laporan baru masuk dari masyarakat, menunggu verifikasi petugas pusat.'
+          },
+          restoreInfo: null,
+          timeline: [
+            { stage: 'PREVENT', date: '01 Des 2026', title: 'Pemetaan Kerawanan Lahan Terbuka', desc: 'Akumulasi biomassa rumput kering teridentifikasi berisiko tinggi terbakar.' },
+            { stage: 'RESPOND', date: '04 Des 2026', title: 'Laporan Masyarakat Diterima', desc: 'Warga melaporkan titik api awal. Menunggu verifikasi petugas.' }
+          ]
+        },
+        {
+          id: 'IFM-2026-004',
+          regionId: 'REG-04',
+          lokasi: 'Kec. Sungai Raya, Kab. Kubu Raya',
+          provinsi: 'Kalimantan Barat',
+          kabupaten: 'Kubu Raya',
+          koordinat: '0.1284° S, 109.4122° E',
+          mapX: 39,
+          mapY: 48,
+          ekosistem: 'Perkebunan',
+          tingkatRisiko: 'Tinggi',
+          statusSiklus: 'RESTORE',
+          luasTerdampakHa: 26.0,
+          tingkatKerusakan: 'Sedang',
+          kondisiVegetasi: 'Areal penyangga perkebunan dan belukar sekunder.',
+          dampakMasyarakat: '22 petani terdampak kerusakan tanaman sela.',
+          preventInfo: {
+            tmaGambut: '-62 cm',
+            kelembapan: '38%',
+            fwiIndex: 'Tinggi (74/100)',
+            patroliTerakhir: 'MPA Kubu Mandiri',
+            rekomendasi: 'Pengawasan pembukaan lahan tanpa bakar (PLTB) dan kesiapan embung kebun.'
+          },
+          respondInfo: {
+            waktuLaporan: '05 Nov 2026 11:10 WIB',
+            pelapor: 'Ahmad Fauzi (MPA Kubu Mandiri)',
+            deskripsi: 'Kebakaran di lahan penyangga perkebunan berhasil dilokalisir.',
+            statusVerifikasi: 'Terverifikasi',
+            instansiDitugaskan: 'BPBD Kubu Raya & Manggala Agni Pontianak',
+            timDikerahkan: '2 Regu Pemadam + Tim Reaksi Cepat Kebun',
+            statusMobilisasi: 'Selesai',
+            statusPemadaman: 'Padam Total',
+            perkembangan: 'Penanganan selesai dengan dukungan 3 embung perkebunan terdekat.'
+          },
+          restoreInfo: {
+            programId: 'REHAB-2026-02',
+            namaProgram: 'Pemulihan Sabuk Hijau & Agroforestri Kubu Raya',
+            jenisIntervensi: 'Penanaman 3.200 Bibit Pinang, Meranti, dan Tanaman Buah Lokal',
+            bibitDitanam: 3200,
+            bibitBertahan: 2944,
+            persenKeberhasilan: 92,
+            tutupanVegetasiAwal: '25%',
+            tutupanVegetasiKini: '74%',
+            statusPemulihan: 'Sangat Baik (Mendekati Target)',
+            pemulihanEkonomi: 'Pelatihan pembuatan pupuk kompos dari biomassa tebasan (PLTB) untuk 22 petani.',
+            evaluasi: 'Model agroforestri meningkatkan keterlibatan petani menjaga lahan dari api.'
+          },
+          timeline: [
+            { stage: 'PREVENT', date: '01 Nov 2026', title: 'Audit Kesiapan Sarana Perkebunan', desc: 'Pengecekan embung dan menara pantau api di Kubu Raya.' },
+            { stage: 'RESPOND', date: '05 Nov 2026', title: 'Kejadian & Pemadaman Cepat', desc: 'Api dipadamkan dalam 14 jam berkat akses embung terdekat.' },
+            { stage: 'RESTORE', date: '12 Nov 2026', title: 'Rehabilitasi Agroforestri', desc: '3.200 bibit ditanam bersama kelompok tani dan relawan.' }
+          ]
+        }
+      ],
+      // Regions for PREVENT Module
+      regions: [
+        {
+          id: 'REG-01',
+          nama: 'Kec. Tambang, Kab. Kampar (Riau)',
+          ekosistem: 'Gambut',
+          risiko: 'Sangat Tinggi',
+          skorRisiko: 91,
+          suhu: '34.8°C',
+          kelembapan: '31%',
+          angin: '18 km/jam (Tenggara)',
+          tma: '-85 cm (Kritis)',
+          hariTanpaHujan: '16 Hari',
+          riwayatKebakaran: '4 kejadian dalam 3 tahun terakhir (rata-rata luas 38 Ha)',
+          sumberAir: '6 Embung Desa (4 terisi penuh, 2 menyusut), 12 Sekat Kanal',
+          peralatan: '4 Pompa Apung, 2 Pompa Jinjing, 18 Selang 2.5", 25 Gepyo',
+          kelompokMPA: 'MPA Rimbo Lestari (32 Anggota Aktif)',
+          kesiapan: 'Siaga Tinggi (86%)',
+          rekomendasiSistem: [
+            'Lakukan operasi pembasahan gambut (rewetting) segera pada kanal sekunder blok B & C untuk menaikkan Tinggi Muka Air (TMA) di atas -40 cm.',
+            'Tingkatkan frekuensi patroli terpadu MPA & Manggala Agni menjadi 2 kali sehari (pukul 11.00 & 15.00 WIB).',
+            'Siagakan pompa apung di titik embung utama dan aktifkan posko siaga desa.'
+          ]
+        },
+        {
+          id: 'REG-02',
+          nama: 'Kec. Jabiren Raya, Kab. Pulang Pisau (Kalteng)',
+          ekosistem: 'Gambut',
+          risiko: 'Sangat Tinggi',
+          skorRisiko: 94,
+          suhu: '35.2°C',
+          kelembapan: '28%',
+          angin: '22 km/jam (Timur)',
+          tma: '-92 cm (Sangat Kritis)',
+          hariTanpaHujan: '19 Hari',
+          riwayatKebakaran: '6 kejadian dalam 3 tahun terakhir (kawasan eks-PLG)',
+          sumberAir: '8 Sumur Bor Dalam, 3 Kanal Utama',
+          peralatan: '5 Pompa Tekanan Tinggi, 1 Unit Mobil Tangki, 30 Selang',
+          kelompokMPA: 'Brigade Pemuda Kahayan & MPA Tumbang Nusa (45 Anggota)',
+          kesiapan: 'Darurat / Operasi Aktif (92%)',
+          rekomendasiSistem: [
+            'Nyalakan seluruh sumur bor dalam untuk membasahi lapisan gambut permukaan di sekitar pemukiman dan jalan poros.',
+            'Koordinasikan dukungan water bombing untuk titik hotspot yang sulit dijangkau akses darat.',
+            'Distribusikan masker N95 ke sekolah dan puskesmas desa akibat kenaikan indeks ISPU.'
+          ]
+        },
+        {
+          id: 'REG-03',
+          nama: 'Kec. Pedamaran, Kab. Ogan Komering Ilir (Sumsel)',
+          ekosistem: 'Padang Rumput & Lahan Terbuka',
+          risiko: 'Tinggi',
+          skorRisiko: 78,
+          suhu: '33.6°C',
+          kelembapan: '35%',
+          angin: '15 km/jam (Selatan)',
+          tma: '-55 cm (Rawa Mineral)',
+          hariTanpaHujan: '11 Hari',
+          riwayatKebakaran: '3 kejadian dalam 3 tahun terakhir',
+          sumberAir: '4 Rawa Lebak & 5 Sumur Pantek',
+          peralatan: '3 Pompa Jinjing, 12 Jet Shooter, 20 Alat Pemukul Api',
+          kelompokMPA: 'MPA Pedamaran Jaya (28 Anggota)',
+          kesiapan: 'Siaga (80%)',
+          rekomendasiSistem: [
+            'Lakukan pengelolaan bahan bakar (fuel management) dengan pemangkasan rumput purun kering di sepanjang batas jalan desa.',
+            'Buat sekat bakar selebar 6 meter memisahkan padang rumput terbuka dengan kebun warga.',
+            'Edukasi petani untuk mengolah serasah menjadi mulsa tanpa pembakaran.'
+          ]
+        },
+        {
+          id: 'REG-05',
+          nama: 'Kec. Bukit Batu, Kab. Bengkalis (Riau)',
+          ekosistem: 'Hutan Mineral',
+          risiko: 'Sedang',
+          skorRisiko: 58,
+          suhu: '31.9°C',
+          kelembapan: '52%',
+          angin: '11 km/jam (Timur Laut)',
+          tma: 'N/A (Tanah Mineral)',
+          hariTanpaHujan: '6 Hari',
+          riwayatKebakaran: '1 kejadian kecil (2.5 Ha) pada 2024',
+          sumberAir: '3 Sungai Kecil & 4 Embung Penampung',
+          peralatan: '2 Pompa Jinjing, 15 Jet Shooter, Peralatan Kompas & GPS',
+          kelompokMPA: 'MPA Bukit Lestari (24 Anggota)',
+          kesiapan: 'Optimal (90%)',
+          rekomendasiSistem: [
+            'Pertahankan patroli pemantauan tajuk vegetasi dan batas kawasan hutan lindung.',
+            'Periksa kesiapan jalur evakuasi dan menara pandang api.',
+            'Lanjutkan program pembibitan jenis pohon asli (Meranti, Kempas) untuk pengayaan hutan.'
+          ]
+        },
+        {
+          id: 'REG-06',
+          nama: 'Kec. Sungai Raya, Kab. Kubu Raya (Kalbar)',
+          ekosistem: 'Perkebunan',
+          risiko: 'Tinggi',
+          skorRisiko: 75,
+          suhu: '33.1°C',
+          kelembapan: '39%',
+          angin: '14 km/jam (Barat Daya)',
+          tma: '-60 cm',
+          hariTanpaHujan: '10 Hari',
+          riwayatKebakaran: '2 kejadian pada areal penyangga perkebunan',
+          sumberAir: '9 Embung Perkebunan & 5 Kanal Sekunder',
+          peralatan: '6 Pompa Standar Kebun, 2 Truk Tangki Air, Menara Api',
+          kelompokMPA: 'MPA Kubu Mandiri (35 Anggota)',
+          kesiapan: 'Siaga (88%)',
+          rekomendasiSistem: [
+            'Wajibkan audit kepatuhan Pembukaan Lahan Tanpa Bakar (PLTB) pada kelompok tani dan pekebun.',
+            'Pastikan seluruh embung perkebunan terisi minimal 80% kapasitas air.',
+            'Integrasikan jadwal patroli MPA desa dengan tim keamanan kebun.'
+          ]
+        }
+      ],
+      // Patrol Schedules & Logs
+      patrols: [
+        { id: 'PTR-101', tanggal: '04 Des 2026', lokasi: 'Blok C Gambut Rimbo Panjang, Kampar', kelompok: 'MPA Rimbo Lestari', status: 'Selesai', temuan: 'TMA kanal -42 cm, aman terkendali. Tidak ditemukan titik asap.' },
+        { id: 'PTR-102', tanggal: '04 Des 2026', lokasi: 'Koridor Jalan Trans Tumbang Nusa, Pulang Pisau', kelompok: 'Brigade Pemuda Kahayan', status: 'Berlangsung', temuan: 'Membantu pendinginan sisi utara bersama Manggala Agni.' },
+        { id: 'PTR-103', tanggal: '05 Des 2026', lokasi: 'Padang Purun Blok Timur, Pedamaran OKI', kelompok: 'MPA Pedamaran Jaya', status: 'Terjadwal', temuan: 'Rencana pembuatan sekat bakar manual 500 meter.' }
+      ],
+      // Volunteers & Communities
+      volunteers: [
+        { id: 'VOL-01', nama: 'Suryadi', peran: 'Ketua MPA Rimbo Lestari', daerah: 'Kampar, Riau', patroliCount: 42, poinInsentif: 1250, status: 'Terverifikasi' },
+        { id: 'VOL-02', nama: 'Rina Marlina', peran: 'Koordinator Brigade Pemuda Kahayan', daerah: 'Pulang Pisau, Kalteng', patroliCount: 38, poinInsentif: 1140, status: 'Terverifikasi' },
+        { id: 'VOL-03', nama: 'Ahmad Fauzi', peran: 'Anggota MPA Kubu Mandiri', daerah: 'Kubu Raya, Kalbar', patroliCount: 29, poinInsentif: 890, status: 'Terverifikasi' },
+        { id: 'VOL-04', nama: 'Hendra Saputra', peran: 'Relawan Tani Peduli Api', daerah: 'OKI, Sumsel', patroliCount: 19, poinInsentif: 610, status: 'Aktif' }
+      ]
+    };
+
+    // Load or initialize state
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          return JSON.parse(saved);
+        }
+      } catch (e) {
+        console.warn('Gagal memuat localStorage, menggunakan state awal:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Gagal menyimpan ke localStorage:', e);
+      }
+    }
+
+    function resetDemoData() {
+      appState = JSON.parse(JSON.stringify(defaultState));
+      saveState();
+      updateSidebarBadges();
+      renderCurrentPage();
+      showToast('Data sistem berhasil diatur ulang ke kondisi awal!', 'success');
+    }
+
+    // =========================================================================
+    // 2. NAVIGATION, ROLE MANAGEMENT & UI HELPERS
+    // =========================================================================
+    const pageMeta = {
+      dashboard: { title: 'Dashboard Utama', subtitle: 'Ringkasan Ekosistem Karhutla Nasional & Pelacakan Siklus Terintegrasi' },
+      prevent: { title: 'Modul PREVENT — Pencegahan & Kesiapsiagaan', subtitle: 'Pemetaan Kerawanan Adaptif Ekosistem, Early Warning System & Patroli Masyarakat' },
+      respond: { title: 'Modul RESPOND — Penanganan Tanggap Darurat', subtitle: 'Verifikasi Laporan Cepat, Koordinasi Mobilisasi & Peta Operasi Darurat' },
+      restore: { title: 'Modul RESTORE — Pemulihan & Rehabilitasi', subtitle: 'Pemetaan Kerusakan, Recovery Tracker Ekosistem & Pemulihan Sosial Ekonomi' },
+      reporting: { title: 'Pelaporan Kebakaran Masyarakat', subtitle: 'Kanal Partisipatif Pelaporan Titik Api & Monitoring Status Tindak Lanjut' },
+      community: { title: 'Komunitas, MPA & Relawan', subtitle: 'Jejaring Masyarakat Peduli Api, Brigade Pemuda Desa & Skema Insentif Hijau' },
+      map: { title: 'Peta Sebaran & Intelijen Spasial Karhutla', subtitle: 'Visualisasi Geografis Interaktif Hotspot, Kerawanan, Posko, Sumber Air & Rehabilitasi' },
+      analytics: { title: 'Data dan Analisis Ekosistem', subtitle: 'Analisis Tren Kejadian, Kerentanan Lahan Gambut vs Mineral & Efektivitas Mitigasi' },
+      monev: { title: 'Monitoring dan Evaluasi (Monev)', subtitle: 'Audit Kinerja Siklus IFM, Dokumentasi Pra-Pasca Rehabilitasi & Rekomendasi Kebijakan' }
+    };
+
+    function navigateTo(pageId) {
+      appState.currentPage = pageId;
+      saveState();
+
+      // Update Sidebar Active Styling
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        if (btn.dataset.page === pageId) {
+          btn.classList.add('bg-forest-800', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-slate-300');
+        } else {
+          btn.classList.remove('bg-forest-800', 'text-white', 'shadow-sm');
+          btn.classList.add('text-slate-300');
+        }
+      });
+
+      // Update Header Title
+      const meta = pageMeta[pageId] || pageMeta.dashboard;
+      document.getElementById('header-page-title').textContent = meta.title;
+      document.getElementById('header-page-subtitle').textContent = meta.subtitle;
+
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+
+      renderCurrentPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function changeUserRole(newRole) {
+      appState.currentRole = newRole;
+      saveState();
+      updateRoleBanner();
+      renderCurrentPage();
+      const roleNames = {
+        ADMIN: 'Admin / Petugas (BPBD & Manggala Agni)',
+        MASYARAKAT: 'Masyarakat / Relawan MPA',
+        PEMERINTAH: 'Pemerintah / Instansi Pengambil Kebijakan'
+      };
+      showToast(`Peran simulasi beralih ke: ${roleNames[newRole]}`, 'info');
+    }
+
+    function updateRoleBanner() {
+      const role = appState.currentRole;
+      const banner = document.getElementById('role-banner');
+      const text = document.getElementById('role-banner-text');
+      const pill = document.getElementById('role-badge-pill');
+      const switcher = document.getElementById('role-switcher');
+      if (switcher) switcher.value = role;
+
+      if (role === 'ADMIN') {
+        banner.className = 'mt-2.5 px-3 py-1.5 rounded-lg bg-forest-50 border border-forest-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+        text.innerHTML = '<strong>Mode Admin / Petugas:</strong> Anda dapat memverifikasi laporan masuk, menugaskan tim BPBD/Manggala Agni, menyelesaikan pemadaman, dan mengaktifkan program rehabilitasi.';
+        pill.textContent = 'AKSES PENUH OPERASIONAL';
+        pill.className = 'text-[11px] font-mono text-forest-700 font-semibold';
+      } else if (role === 'MASYARAKAT') {
+        banner.className = 'mt-2.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+        text.innerHTML = '<strong>Mode Masyarakat / Relawan MPA:</strong> Anda dapat melaporkan titik kebakaran, mencatat hasil patroli desa, mendaftar relawan, serta memantau peringatan dini & kualitas udara.';
+        pill.textContent = 'MODE PARTISIPASI PUBLIK';
+        pill.className = 'text-[11px] font-mono text-amber-700 font-semibold';
+      } else {
+        banner.className = 'mt-2.5 px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+        text.innerHTML = '<strong>Mode Pemerintah / Instansi:</strong> Fokus pada pemantauan makro wilayah rawan, evaluasi kinerja penanganan lintas instansi, dan capaian rehabilitasi ekosistem.';
+        pill.textContent = 'MODE MONITORING & KEBIJAKAN';
+        pill.className = 'text-[11px] font-mono text-sky-700 font-semibold';
+      }
+    }
+
+    function updateSidebarBadges() {
+      const activeFires = appState.ifmRecords.filter(r => r.statusSiklus === 'RESPOND').length;
+      const badge = document.getElementById('nav-active-fire-badge');
+      if (badge) {
+        badge.textContent = activeFires;
+        badge.className = activeFires > 0
+          ? 'text-[10px] font-mono bg-orange-600 text-white px-1.5 py-0.5 rounded-full font-bold'
+          : 'text-[10px] font-mono bg-emerald-700 text-white px-1.5 py-0.5 rounded-full font-bold';
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-forest-900 text-white border-emerald-500',
+        warning: 'bg-orange-600 text-white border-orange-300',
+        info: 'bg-slate-900 text-white border-sky-400'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        warning: 'flame',
+        info: 'info'
+      };
+      toast.className = `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl shadow-xl border-l-4 ${styles[type] || styles.info} transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0 mt-0.5"></i>
+        <div class="text-xs font-medium leading-relaxed flex-1">${message}</div>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    // Jury Demo Walkthrough Triggers
+    function triggerJuryDemo(step) {
+      if (step === 1) {
+        appState.selectedPreventRegionId = 'REG-01';
+        navigateTo('prevent');
+        showToast('Tahap 1 (PREVENT): Menampilkan wilayah Gambut Kampar berisiko Sangat Tinggi beserta rekomendasi rewetting otomatis.', 'success');
+      } else if (step === 2) {
+        navigateTo('respond');
+        showToast('Tahap 2 (RESPOND): Verifikasi laporan IFM-2026-003 atau selesaikan pemadaman IFM-2026-002 untuk meneruskan ke RESTORE.', 'warning');
+      } else if (step === 3) {
+        navigateTo('restore');
+        showToast('Tahap 3 (RESTORE): Memantau rehabilitasi ekosistem & pemulihan sosial ekonomi dari kejadian yang telah padam.', 'success');
+      }
+    }
+
+    // =========================================================================
+    // 3. INTEGRATED FIRE MANAGEMENT (IFM) MODAL & LIFECYCLE TRACKER
+    // =========================================================================
+    function openIFMModal(ifmId) {
+      const record = appState.ifmRecords.find(r => r.id === ifmId);
+      if (!record) return;
+
+      document.getElementById('modal-ifm-id').textContent = record.id;
+      document.getElementById('modal-ifm-title').textContent = record.lokasi;
+      document.getElementById('modal-ifm-subtitle').textContent = `Ekosistem: ${record.ekosistem} • Koordinat: ${record.koordinat} • Status Siklus: ${record.statusSiklus}`;
+
+      const stageColors = {
+        PREVENT: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+        RESPOND: 'bg-orange-100 text-orange-800 border-orange-300',
+        RESTORE: 'bg-teal-100 text-teal-800 border-teal-300'
+      };
+
+      const body = document.getElementById('modal-ifm-body');
+      body.innerHTML = `
+        <!-- 3-Stage Integrated Cycle Progress Header -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-xl border ${record.statusSiklus === 'PREVENT' ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-slate-50'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase text-emerald-700">1. PRABENCANA (PREVENT)</span>
+              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+            </div>
+            <p class="text-xs font-semibold text-slate-800">Risiko: ${record.tingkatRisiko}</p>
+            <p class="text-[11px] text-slate-600 mt-0.5">FWI: ${record.preventInfo.fwiIndex} • TMA: ${record.preventInfo.tmaGambut}</p>
+          </div>
+
+          <div class="p-3.5 rounded-xl border ${record.statusSiklus === 'RESPOND' ? 'border-orange-500 bg-orange-50/70 ring-2 ring-orange-500/20' : 'border-slate-200 bg-slate-50'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase text-orange-700">2. SAAT BENCANA (RESPOND)</span>
+              <i data-lucide="flame" class="w-4 h-4 text-orange-600"></i>
+            </div>
+            <p class="text-xs font-semibold text-slate-800">${record.respondInfo.statusPemadaman}</p>
+            <p class="text-[11px] text-slate-600 mt-0.5">Verifikasi: ${record.respondInfo.statusVerifikasi}</p>
+          </div>
+
+          <div class="p-3.5 rounded-xl border ${record.statusSiklus === 'RESTORE' ? 'border-teal-500 bg-teal-50/70 ring-2 ring-teal-500/20' : 'border-slate-200 bg-slate-50'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase text-teal-700">3. PASCABENCANA (RESTORE)</span>
+              <i data-lucide="sprout" class="w-4 h-4 text-teal-600"></i>
+            </div>
+            ${record.restoreInfo
+              ? `<p class="text-xs font-semibold text-slate-800">${record.restoreInfo.statusPemulihan}</p>
+                 <p class="text-[11px] text-slate-600 mt-0.5">Keberhasilan Bibit: ${record.restoreInfo.persenKeberhasilan}%</p>`
+              : `<p class="text-xs font-semibold text-slate-500">Menunggu Pemadaman Selesai</p>
+                 <p class="text-[11px] text-slate-400 mt-0.5">Otomatis aktif setelah api padam</p>`
+            }
+          </div>
+        </div>
+
+        <!-- Detailed Adaptive Ecosystem & Incident Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-3.5 h-3.5 text-forest-700"></i> Ringkasan Kejadian & Penanganan
+            </h4>
+            <div class="text-xs space-y-1.5 text-slate-700">
+              <p><span class="font-semibold text-slate-900">Pelapor Awal:</span> ${record.respondInfo.pelapor} (${record.respondInfo.waktuLaporan})</p>
+              <p><span class="font-semibold text-slate-900">Instansi Terlibat:</span> ${record.respondInfo.instansiDitugaskan}</p>
+              <p><span class="font-semibold text-slate-900">Luas Terdampak:</span> ${record.luasTerdampakHa} Hektar (${record.tingkatKerusakan})</p>
+              <p><span class="font-semibold text-slate-900">Catatan Lapangan:</span> ${record.respondInfo.perkembangan}</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="trees" class="w-3.5 h-3.5 text-teal-700"></i> Adaptasi Ekosistem (${record.ekosistem}) & Pemulihan
+            </h4>
+            <div class="text-xs space-y-1.5 text-slate-700">
+              <p><span class="font-semibold text-slate-900">Strategi Pencegahan:</span> ${record.preventInfo.rekomendasi}</p>
+              ${record.restoreInfo ? `
+                <p><span class="font-semibold text-slate-900">Program Rehabilitasi:</span> ${record.restoreInfo.namaProgram}</p>
+                <p><span class="font-semibold text-slate-900">Pemulihan Ekonomi:</span> ${record.restoreInfo.pemulihanEkonomi}</p>
+              ` : `
+                <p class="text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">Kejadian masih dalam fase penanganan darurat. Setelah pemadaman dinyatakan selesai, sistem akan otomatis membuat catatan rehabilitasi pada modul RESTORE.</p>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <!-- End-to-End Chronological Timeline -->
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1.5">
+            <i data-lucide="history" class="w-4 h-4 text-forest-700"></i> Jejak Waktu Integrated Fire Management (Awal → Akhir)
+          </h4>
+          <div class="relative pl-6 border-l-2 border-slate-200 space-y-4">
+            ${record.timeline.map(item => `
+              <div class="relative">
+                <span class="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-white shadow ${
+                  item.stage === 'PREVENT' ? 'bg-emerald-500' : item.stage === 'RESPOND' ? 'bg-orange-500' : 'bg-teal-600'
+                }"></span>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${stageColors[item.stage]}">${item.stage}</span>
+                      <span class="font-bold text-xs text-slate-900">${item.title}</span>
+                    </div>
+                    <span class="text-[11px] font-mono text-slate-500">${item.date}</span>
+                  </div>
+                  <p class="text-xs text-slate-600">${item.desc}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const actions = document.getElementById('modal-ifm-actions');
+      actions.innerHTML = `
+        <button onclick="closeIFMModal(); navigateTo('prevent')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold border border-emerald-200 transition">Buka Prevent</button>
+        <button onclick="closeIFMModal(); navigateTo('respond')" class="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 text-xs font-semibold border border-orange-200 transition">Buka Respond</button>
+        <button onclick="closeIFMModal(); navigateTo('restore')" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold border border-teal-200 transition">Buka Restore</button>
+      `;
+
+      document.getElementById('ifm-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeIFMModal() {
+      document.getElementById('ifm-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE OPERATIONS (STATE MUTATIONS FOR LIVE DEMO)
+    // =========================================================================
+
+    // Submit New Fire Report (from Reporting or Respond module)
+    function handleFireReportSubmit(event) {
+      event.preventDefault();
+      const form = event.target;
+      const pelapor = form.pelapor.value.trim();
+      const lokasi = form.lokasi.value.trim();
+      const provinsi = form.provinsi.value;
+      const ekosistem = form.ekosistem.value;
+      const koordinat = form.koordinat.value.trim() || '1.1240° S, 103.5812° E';
+      const deskripsi = form.deskripsi.value.trim();
+      const fileInput = form.fotoBukti;
+      const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : 'bukti_lapangan_simulasi.jpg';
+
+      const nextNum = String(appState.ifmRecords.length + 1).padStart(3, '0');
+      const newId = `IFM-2026-${nextNum}`;
+
+      // Map coordinates placement based on province
+      const provCoords = {
+        'Riau': { x: 24, y: 40 },
+        'Jambi': { x: 26, y: 52 },
+        'Sumatera Selatan': { x: 29, y: 60 },
+        'Kalimantan Barat': { x: 40, y: 47 },
+        'Kalimantan Tengah': { x: 49, y: 55 },
+        'Kalimantan Selatan': { x: 54, y: 61 }
+      };
+      const pos = provCoords[provinsi] || { x: 45, y: 50 };
+
+      const newIncident = {
+        id: newId,
+        regionId: 'REG-01',
+        lokasi: lokasi,
+        provinsi: provinsi,
+        kabupaten: lokasi.split(',')[0],
+        koordinat: koordinat,
+        mapX: pos.x + (Math.random() * 4 - 2),
+        mapY: pos.y + (Math.random() * 4 - 2),
+        ekosistem: ekosistem,
+        tingkatRisiko: 'Tinggi',
+        statusSiklus: 'RESPOND',
+        luasTerdampakHa: 5.5,
+        tingkatKerusakan: 'Dalam Penilaian Awal',
+        kondisiVegetasi: `Vegetasi ${ekosistem} terdampak asap dan api permukaan.`,
+        dampakMasyarakat: 'Pemantauan kualitas udara warga sekitar lokasi.',
+        preventInfo: {
+          tmaGambut: ekosistem === 'Gambut' ? '-78 cm (Kritis)' : 'N/A',
+          kelembapan: '33%',
+          fwiIndex: 'Tinggi (81/100)',
+          patroliTerakhir: 'Patroli Masyarakat Setempat',
+          rekomendasi: ekosistem === 'Gambut'
+            ? 'Aktivasi sekat kanal, pembasahan gambut, dan pemadaman titik api bawah permukaan.'
+            : 'Pembuatan sekat bakar keliling dan pemadaman langsung oleh tim darat.'
+        },
+        respondInfo: {
+          waktuLaporan: '04 Des 2026 (Baru Saja)',
+          pelapor: pelapor,
+          deskripsi: `${deskripsi} [Lampiran simulasi: ${fileName}]`,
+          statusVerifikasi: 'Menunggu Verifikasi',
+          instansiDitugaskan: 'Menunggu Verifikasi Petugas',
+          timDikerahkan: 'Siaga MPA Desa',
+          statusMobilisasi: 'Menunggu Komando',
+          statusPemadaman: 'Menunggu Verifikasi',
+          perkembangan: 'Laporan baru masuk ke Pusat Kendali KIMS.'
+        },
+        restoreInfo: null,
+        timeline: [
+          { stage: 'PREVENT', date: '02 Des 2026', title: 'Pemantauan Risiko Wilayah', desc: `Wilayah ${provinsi} (${ekosistem}) berada dalam status kesiapsiagaan musim kering.` },
+          { stage: 'RESPOND', date: '04 Des 2026', title: `Laporan Kebakaran Baru (${newId})`, desc: `Dilaporkan oleh ${pelapor}: "${deskripsi}"` }
+        ]
+      };
+
+      appState.ifmRecords.unshift(newIncident);
+      saveState();
+      updateSidebarBadges();
+      form.reset();
+      showToast(`Laporan ${newId} berhasil dikirim! Masuk ke antrean Verifikasi Modul RESPOND.`, 'success');
+      navigateTo('respond');
+    }
+
+    // Verify or Reject Incident Report (Admin Action)
+    function verifyIncident(ifmId, isApproved) {
+      const rec = appState.ifmRecords.find(r => r.id === ifmId);
+      if (!rec) return;
+
+      if (isApproved) {
+        rec.respondInfo.statusVerifikasi = 'Terverifikasi';
+        rec.respondInfo.instansiDitugaskan = `BPBD ${rec.provinsi}, Manggala Agni Daops Wilayah, MPA Setempat`;
+        rec.respondInfo.timDikerahkan = '2 Regu Pemadam Darat (30 Personel) + Pompa Tekanan Tinggi';
+        rec.respondInfo.statusMobilisasi = 'Tim Bergerak ke Titik Koordinat';
+        rec.respondInfo.statusPemadaman = 'Dalam Pemadaman Aktif';
+        rec.respondInfo.perkembangan = 'Laporan terverifikasi oleh Posko Pusat. Tim gabungan telah dimobilisasi ke lokasi.';
+        rec.timeline.push({
+          stage: 'RESPOND',
+          date: '04 Des 2026',
+          title: 'Laporan Terverifikasi & Tim Dimobilisasi',
+          desc: `Petugas memverifikasi laporan dan mengerahkan BPBD ${rec.provinsi} serta Manggala Agni.`
+        });
+        showToast(`${ifmId} telah DIVERIFIKASI! Tim BPBD & Manggala Agni otomatis ditugaskan.`, 'success');
+      } else {
+        rec.respondInfo.statusVerifikasi = 'Ditolak';
+        rec.respondInfo.statusPemadaman = 'Ditutup (Laporan Tidak Valid / False Alarm)';
+        rec.statusSiklus = 'PREVENT';
+        rec.timeline.push({
+          stage: 'RESPOND',
+          date: '04 Des 2026',
+          title: 'Laporan Ditolak Setelah Cek Silang',
+          desc: 'Tidak ditemukan indikasi kebakaran lahan pada koordinat yang dilaporkan.'
+        });
+        showToast(`Laporan ${ifmId} ditandai sebagai Ditolak.`, 'warning');
+      }
+
+      saveState();
+      updateSidebarBadges();
+      renderCurrentPage();
+    }
+
+    // Complete Extinguishing & Auto-Transition Incident to RESTORE Module!
+    function completeExtinguishing(ifmId) {
+      const rec = appState.ifmRecords.find(r => r.id === ifmId);
+      if (!rec) return;
+
+      rec.statusSiklus = 'RESTORE';
+      rec.respondInfo.statusPemadaman = 'Padam Total & Pendinginan Selesai';
+      rec.respondInfo.statusMobilisasi = 'Selesai Bertugas';
+      rec.respondInfo.perkembangan = 'Api berhasil dipadamkan sepenuhnya. Data kerusakan otomatis diteruskan ke Modul RESTORE.';
+      rec.tingkatKerusakan = rec.ekosistem === 'Gambut' ? 'Sedang-Berat (Lapisan Gambut Terbakar)' : 'Sedang (Vegetasi Permukaan)';
+
+      // Auto-create integrated restoration record
+      rec.restoreInfo = {
+        programId: `REHAB-${rec.id.split('-')[2]}`,
+        namaProgram: rec.ekosistem === 'Gambut'
+          ? `Pembasahan Kembali (Rewetting) & Revegetasi ${rec.kabupaten}`
+          : `Rehabilitasi Vegetasi & Pemulihan Lahan ${rec.kabupaten}`,
+        jenisIntervensi: rec.ekosistem === 'Gambut'
+          ? 'Pembangunan 3 Sekat Kanal & Penanaman 2.500 Bibit Jelutung/Pulai'
+          : 'Penanaman 2.000 Bibit Pohon Lokal & Pengelolaan Bahan Bakar',
+        bibitDitanam: rec.ekosistem === 'Gambut' ? 2500 : 2000,
+        bibitBertahan: rec.ekosistem === 'Gambut' ? 2250 : 1840,
+        persenKeberhasilan: rec.ekosistem === 'Gambut' ? 90 : 92,
+        tutupanVegetasiAwal: '22%',
+        tutupanVegetasiKini: '48%',
+        statusPemulihan: 'Baru Diinisiasi (Fase Penanaman)',
+        pemulihanEkonomi: 'Pendampingan kelompok tani setempat untuk pertanian tanpa bakar & bantuan bibit produktif.',
+        evaluasi: 'Transisi otomatis dari penutupan operasi pemadaman RESPOND.'
+      };
+
+      rec.timeline.push(
+        {
+          stage: 'RESPOND',
+          date: '04 Des 2026',
+          title: 'Pemadaman Selesai (Padam Total)',
+          desc: `Operasi pemadaman selesai. Luas terdampak tercatat ${rec.luasTerdampakHa} Ha.`
+        },
+        {
+          stage: 'RESTORE',
+          date: '04 Des 2026',
+          title: 'Otomatis Masuk Siklus Pemulihan (RESTORE)',
+          desc: `Program "${rec.restoreInfo.namaProgram}" dibuat untuk pemulihan ekosistem ${rec.ekosistem}.`
+        }
+      );
+
+      saveState();
+      updateSidebarBadges();
+      showToast(`Pemadaman ${ifmId} SELESAI! Kejadian otomatis masuk ke Modul RESTORE untuk pemulihan.`, 'success');
+      renderCurrentPage();
+    }
+
+    // Add New Rehabilitation Program (RESTORE Module)
+    function handleRehabSubmit(event) {
+      event.preventDefault();
+      const form = event.target;
+      const ifmId = form.ifmId.value;
+      const namaProgram = form.namaProgram.value.trim();
+      const bibitDitanam = parseInt(form.bibitDitanam.value, 10) || 1500;
+      const pemulihanEkonomi = form.pemulihanEkonomi.value.trim();
+
+      const rec = appState.ifmRecords.find(r => r.id === ifmId);
+      if (!rec) return;
+
+      rec.statusSiklus = 'RESTORE';
+      rec.restoreInfo = {
+        programId: `REHAB-CUSTOM-${Date.now().toString().slice(-3)}`,
+        namaProgram: namaProgram,
+        jenisIntervensi: `Penanaman ${bibitDitanam.toLocaleString('id-ID')} bibit adaptif ekosistem ${rec.ekosistem}`,
+        bibitDitanam: bibitDitanam,
+        bibitBertahan: Math.round(bibitDitanam * 0.91),
+        persenKeberhasilan: 91,
+        tutupanVegetasiAwal: '20%',
+        tutupanVegetasiKini: '55%',
+        statusPemulihan: 'Aktif Dijalankan',
+        pemulihanEkonomi: pemulihanEkonomi,
+        evaluasi: 'Program baru ditambahkan melalui dashboard RESTORE.'
+      };
+
+      rec.timeline.push({
+        stage: 'RESTORE',
+        date: '04 Des 2026',
+        title: 'Pembaruan Program Rehabilitasi',
+        desc: `${namaProgram} (${bibitDitanam.toLocaleString('id-ID')} bibit) ditambahkan ke rencana pemulihan.`
+      });
+
+      saveState();
+      updateSidebarBadges();
+      form.reset();
+      showToast(`Program rehabilitasi untuk ${ifmId} berhasil disimpan!`, 'success');
+      renderCurrentPage();
+    }
+
+    // Add Patrol Log (PREVENT Module)
+    function handlePatrolSubmit(event) {
+      event.preventDefault();
+      const form = event.target;
+      const lokasi = form.lokasi.value.trim();
+      const kelompok = form.kelompok.value.trim();
+      const temuan = form.temuan.value.trim();
+
+      appState.patrols.unshift({
+        id: `PTR-${100 + appState.patrols.length + 1}`,
+        tanggal: '04 Des 2026',
+        lokasi,
+        kelompok,
+        status: 'Selesai',
+        temuan
+      });
+
+      saveState();
+      form.reset();
+      showToast('Laporan patroli masyarakat berhasil dicatat ke sistem!', 'success');
+      renderCurrentPage();
+    }
+
+    // Register New Volunteer (COMMUNITY Module)
+    function handleVolunteerSubmit(event) {
+      event.preventDefault();
+      const form = event.target;
+      const nama = form.nama.value.trim();
+      const peran = form.peran.value;
+      const daerah = form.daerah.value.trim();
+
+      appState.volunteers.unshift({
+        id: `VOL-0${appState.volunteers.length + 1}`,
+        nama,
+        peran,
+        daerah,
+        patroliCount: 1,
+        poinInsentif: 150,
+        status: 'Terdaftar Baru'
+      });
+
+      saveState();
+      form.reset();
+      showToast(`Selamat bergabung, ${nama}! Akun relawan telah aktif.`, 'success');
+      renderCurrentPage();
+    }
+
+    // =========================================================================
+    // 5. PAGE RENDERERS (9 INTEGRATED MODULES)
+    // =========================================================================
+    function renderCurrentPage() {
+      const container = document.getElementById('main-content');
+      const page = appState.currentPage;
+
+      switch (page) {
+        case 'dashboard': container.innerHTML = renderDashboardView(); break;
+        case 'prevent': container.innerHTML = renderPreventView(); break;
+        case 'respond': container.innerHTML = renderRespondView(); break;
+        case 'restore': container.innerHTML = renderRestoreView(); break;
+        case 'reporting': container.innerHTML = renderReportingView(); break;
+        case 'community': container.innerHTML = renderCommunityView(); break;
+        case 'map': container.innerHTML = renderMapView(); break;
+        case 'analytics': container.innerHTML = renderAnalyticsView(); break;
+        case 'monev': container.innerHTML = renderMonevView(); break;
+        default: container.innerHTML = renderDashboardView();
+      }
+
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW A: DASHBOARD UTAMA
+    // -------------------------------------------------------------------------
+    function renderDashboardView() {
+      const activeFires = appState.ifmRecords.filter(r => r.statusSiklus === 'RESPOND');
+      const restoringAreas = appState.ifmRecords.filter(r => r.statusSiklus === 'RESTORE');
+      const totalArea = appState.ifmRecords.reduce((acc, r) => acc + r.luasTerdampakHa, 0).toFixed(1);
+      const totalVolunteers = 1284 + appState.volunteers.length;
+
+      return `
+        <!-- Top KPI Summary Cards (7 Key Metrics requested) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-forest-300 transition">
+            <div class="flex items-center justify-between text-slate-500 mb-2">
+              <span class="text-[11px] font-semibold">Wilayah Rawan</span>
+              <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900">142</div>
+            <div class="text-[10px] text-amber-700 font-medium mt-1">38 Risiko Sangat Tinggi</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-orange-300 transition">
+            <div class="flex items-center justify-between text-slate-500 mb-2">
+              <span class="text-[11px] font-semibold">Titik Panas (Hotspot)</span>
+              <i data-lucide="radar" class="w-4 h-4 text-orange-500"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-orange-600">27</div>
+            <div class="text-[10px] text-slate-500 font-medium mt-1">Confidence ≥ 80%</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-forest-300 transition">
+            <div class="flex items-center justify-between text-slate-500 mb-2">
+              <span class="text-[11px] font-semibold">Laporan Masuk</span>
+              <i data-lucide="megaphone" class="w-4 h-4 text-sky-600"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900">${appState.ifmRecords.length + 14}</div>
+            <div class="text-[10px] text-emerald-700 font-medium mt-1">94% Terverifikasi</div>
+          </div>
+
+          <div class="bg-gradient-to-br from-orange-50 to-white p-4 rounded-2xl border border-orange-200 shadow-sm">
+            <div class="flex items-center justify-between text-orange-800 mb-2">
+              <span class="text-[11px] font-bold">Sedang Ditangani</span>
+              <i data-lucide="flame" class="w-4 h-4 text-orange-600 animate-pulse"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-orange-600">${activeFires.length}</div>
+            <div class="text-[10px] text-orange-800 font-semibold mt-1">Operasi Darurat Aktif</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-forest-300 transition">
+            <div class="flex items-center justify-between text-slate-500 mb-2">
+              <span class="text-[11px] font-semibold">Luas Terdampak</span>
+              <i data-lucide="maximize-2" class="w-4 h-4 text-rose-500"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900">${totalArea} <span class="text-xs font-semibold text-slate-500">Ha</span></div>
+            <div class="text-[10px] text-slate-500 font-medium mt-1">Akumulasi Tercatat</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-forest-300 transition">
+            <div class="flex items-center justify-between text-slate-500 mb-2">
+              <span class="text-[11px] font-semibold">Relawan & MPA</span>
+              <i data-lucide="users" class="w-4 h-4 text-forest-600"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-forest-800">${totalVolunteers.toLocaleString('id-ID')}</div>
+            <div class="text-[10px] text-forest-700 font-medium mt-1">86 Kelompok MPA Aktif</div>
+          </div>
+
+          <div class="bg-gradient-to-br from-teal-50 to-white p-4 rounded-2xl border border-teal-200 shadow-sm">
+            <div class="flex items-center justify-between text-teal-800 mb-2">
+              <span class="text-[11px] font-bold">Tahap Pemulihan</span>
+              <i data-lucide="sprout" class="w-4 h-4 text-teal-600"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-teal-700">${restoringAreas.length + 12}</div>
+            <div class="text-[10px] text-teal-800 font-semibold mt-1">Rata-rata Survival 90.5%</div>
+          </div>
+        </div>
+
+        <!-- Integrated Fire Management (IFM) End-to-End Tracker Strip -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-forest-800 text-white text-[10px] font-bold tracking-wider">CORE SYSTEM</span>
+                <h2 class="font-bold text-sm sm:text-base text-slate-900">Integrated Fire Management (IFM) Live Incident Tracker</h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Setiap ID kejadian menghubungkan tahapan Pencegahan → Penanganan → Pemulihan secara berkesinambungan. Klik detail untuk melihat timeline lengkap.</p>
+            </div>
+            <button onclick="navigateTo('reporting')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Laporkan Kebakaran
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="py-3 px-4">ID Kejadian</th>
+                  <th class="py-3 px-4">Lokasi & Ekosistem</th>
+                  <th class="py-3 px-4">Tahap Siklus IFM</th>
+                  <th class="py-3 px-4">Status Operasional</th>
+                  <th class="py-3 px-4">Luas</th>
+                  <th class="py-3 px-4 text-right">Aksi Terpadu</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${appState.ifmRecords.map(rec => {
+                  const cycleBadge = rec.statusSiklus === 'RESPOND'
+                    ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold bg-orange-100 text-orange-800 border border-orange-200"><span class="w-1.5 h-1.5 rounded-full bg-orange-600 animate-ping"></span> SAAT BENCANA (RESPOND)</span>'
+                    : rec.statusSiklus === 'RESTORE'
+                    ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold bg-teal-100 text-teal-800 border border-teal-200"><i data-lucide="sprout" class="w-3 h-3"></i> PASCABENCANA (RESTORE)</span>'
+                    : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">PRABENCANA (PREVENT)</span>';
+
+                  return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                      <td class="py-3.5 px-4 font-mono font-bold text-forest-800">${rec.id}</td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900">${rec.lokasi}</div>
+                        <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${rec.ekosistem}</span>
+                          <span>• Risiko: <strong class="text-amber-700">${rec.tingkatRisiko}</strong></span>
+                        </div>
+                      </td>
+                      <td class="py-3.5 px-4">${cycleBadge}</td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-medium text-slate-800">${rec.statusSiklus === 'RESTORE' && rec.restoreInfo ? rec.restoreInfo.statusPemulihan : rec.respondInfo.statusPemadaman}</div>
+                        <div class="text-[11px] text-slate-500">${rec.respondInfo.instansiDitugaskan}</div>
+                      </td>
+                      <td class="py-3.5 px-4 font-mono font-semibold text-slate-700">${rec.luasTerdampakHa} Ha</td>
+                      <td class="py-3.5 px-4 text-right">
+                        <button onclick="openIFMModal('${rec.id}')" class="px-3 py-1.5 rounded-lg bg-forest-800 hover:bg-forest-900 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition">
+                          <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5"></i> Timeline IFM
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Middle Grid: Mini Interactive Map + Trend & Regional Comparison Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Mini Spatial Hotspot Map (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Peta Sebaran Titik Panas & Kejadian</h3>
+                  <p class="text-xs text-slate-500">Visualisasi spasial wilayah rawan karhutla nasional</p>
+                </div>
+                <button onclick="navigateTo('map')" class="text-xs font-semibold text-forest-700 hover:text-forest-900 flex items-center gap-1">
+                  Peta Penuh <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              
+              <!-- Illustrative Indonesia SVG Map -->
+              <div class="relative rounded-xl bg-slate-900 p-3 border border-slate-800 overflow-hidden">
+                ${renderIndonesiaSVGMap(appState.ifmRecords, true)}
+              </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> Kebakaran Aktif (RESPOND)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span> Pemulihan (RESTORE)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Rawan Tinggi</span>
+            </div>
+          </div>
+
+          <!-- Charts Section (7 cols) -->
+          <div class="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Trend Chart -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <h3 class="font-bold text-sm text-slate-900">Tren Kejadian Karhutla (2026)</h3>
+                  <span class="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">JUL–DES</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-4">Perbandingan titik panas vs kejadian terverifikasi (Jul–Des)</p>
+              </div>
+              
+              <!-- Clean SVG Bar/Line Chart -->
+              <div class="space-y-3">
+                ${[
+                  { bulan: 'Jul', hotspot: 18, kejadian: 6, pct: 30 },
+                  { bulan: 'Agu', hotspot: 34, kejadian: 11, pct: 55 },
+                  { bulan: 'Sep', hotspot: 52, kejadian: 19, pct: 88 },
+                  { bulan: 'Okt', hotspot: 46, kejadian: 15, pct: 74 },
+                  { bulan: 'Nov', hotspot: 31, kejadian: 9, pct: 48 },
+                  { bulan: 'Des', hotspot: 27, kejadian: appState.ifmRecords.length, pct: 42 }
+                ].map(d => `
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="font-semibold text-slate-700">${d.bulan} 2026</span>
+                      <span class="font-mono text-slate-500">${d.hotspot} Hotspot / <strong class="text-orange-600">${d.kejadian} Kejadian</strong></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+                      <div class="bg-amber-400 h-full" style="width: ${d.pct}%"></div>
+                      <div class="bg-orange-600 h-full" style="width: ${Math.round(d.pct * 0.4)}%"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+                <span>Puncak kekeringan: September</span>
+                <span class="text-emerald-700 font-semibold">-24% berkat patroli MPA</span>
+              </div>
+            </div>
+
+            <!-- Regional Risk & Comparison -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <h3 class="font-bold text-sm text-slate-900">Status Risiko & Kejadian Wilayah</h3>
+                  <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">NASIONAL</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-4">Prioritas provinsi rawan karhutla & dominasi ekosistem</p>
+              </div>
+
+              <div class="space-y-3">
+                ${[
+                  { prov: 'Riau', eco: 'Gambut', risk: 'Sangat Tinggi', color: 'bg-rose-600', count: '14 Kejadian' },
+                  { prov: 'Kalimantan Tengah', eco: 'Gambut', risk: 'Sangat Tinggi', color: 'bg-rose-600', count: '12 Kejadian' },
+                  { prov: 'Sumatera Selatan', eco: 'Rawa & Lahan Terbuka', risk: 'Tinggi', color: 'bg-orange-500', count: '9 Kejadian' },
+                  { prov: 'Kalimantan Barat', eco: 'Perkebunan & Gambut', risk: 'Tinggi', color: 'bg-orange-500', count: '7 Kejadian' },
+                  { prov: 'Jambi', eco: 'Hutan Mineral & Gambut', risk: 'Sedang', color: 'bg-amber-500', count: '4 Kejadian' }
+                ].map(w => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold text-slate-900">${w.prov}</div>
+                      <div class="text-[11px] text-slate-500">Dominan: ${w.eco}</div>
+                    </div>
+                    <div class="text-right">
+                      <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold text-white ${w.color}">${w.risk}</span>
+                      <div class="text-[11px] font-mono font-semibold text-slate-700 mt-0.5">${w.count}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid: Latest Reports & Active Response Feed -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i data-lucide="inbox" class="w-4 h-4 text-sky-600"></i> Daftar Laporan Masyarakat Terbaru
+              </h3>
+              <button onclick="navigateTo('respond')" class="text-xs font-semibold text-forest-700 hover:underline">Kelola Verifikasi →</button>
+            </div>
+            <div class="space-y-3">
+              ${appState.ifmRecords.slice(0, 3).map(r => `
+                <div class="p-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition flex items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-xs font-bold text-forest-800">${r.id}</span>
+                      <span class="text-[11px] text-slate-400">• ${r.respondInfo.waktuLaporan}</span>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-900 mt-1">${r.lokasi}</p>
+                    <p class="text-xs text-slate-600 mt-0.5 line-clamp-1">${r.respondInfo.deskripsi}</p>
+                  </div>
+                  <span class="shrink-0 px-2 py-1 rounded-md text-[10px] font-bold ${
+                    r.respondInfo.statusVerifikasi === 'Terverifikasi' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  }">${r.respondInfo.statusVerifikasi}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i data-lucide="activity" class="w-4 h-4 text-orange-600"></i> Aktivitas Penanganan & Pemulihan Terkini
+              </h3>
+              <button onclick="navigateTo('restore')" class="text-xs font-semibold text-teal-700 hover:underline">Pantau Pemulihan →</button>
+            </div>
+            <div class="space-y-3">
+              ${appState.ifmRecords.slice(0, 3).map(r => {
+                const lastEvent = r.timeline[r.timeline.length - 1];
+                return `
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      lastEvent.stage === 'RESTORE' ? 'bg-teal-100 text-teal-700' : 'bg-orange-100 text-orange-700'
+                    }">
+                      <i data-lucide="${lastEvent.stage === 'RESTORE' ? 'sprout' : 'flame'}" class="w-4 h-4"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-900 truncate">${lastEvent.title}</span>
+                        <span class="text-[10px] font-mono text-slate-500 shrink-0">${lastEvent.date}</span>
+                      </div>
+                      <p class="text-xs text-slate-600 mt-0.5">${lastEvent.desc}</p>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW B: MODUL PREVENT – PENCEGAHAN
+    // -------------------------------------------------------------------------
+    function renderPreventView() {
+      const selectedRegion = appState.regions.find(r => r.id === appState.selectedPreventRegionId) || appState.regions[0];
+
+      return `
+        <!-- Top Alert Banner: Early Warning System -->
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-300 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-orange-600 text-white flex items-center justify-center shrink-0 shadow">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-orange-800">Early Warning System (EWS) • Peringatan Dini Kesiapsiagaan</span>
+                <span class="text-[10px] font-mono bg-white text-orange-800 px-2 py-0.5 rounded border border-orange-300 font-bold">SIAGA TINGGI</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-800 mt-1">
+                <strong>2 Wilayah Status Sangat Tinggi (Gambut Kritis):</strong> Kec. Tambang (Kampar) & Kec. Jabiren Raya (Pulang Pisau) mengalami penurunan Tinggi Muka Air gambut &lt; -80 cm. Tingkatkan patroli dan pembasahan kanal.
+              </p>
+            </div>
+          </div>
+          <button onclick="navigateTo('reporting')" class="shrink-0 px-4 py-2 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-bold transition">
+            + Laporkan Titik Asap
+          </button>
+        </div>
+
+        <!-- 1. Pemetaan Wilayah Rawan & Adaptive Ecosystem Recommendation -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Region Selector List (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">1. Pemetaan Wilayah Rawan & Karakteristik Ekosistem</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Pilih wilayah untuk melihat indikator kekeringan & rekomendasi pencegahan adaptif.</p>
+            </div>
+
+            <div class="space-y-2.5">
+              ${appState.regions.map(reg => {
+                const isSelected = reg.id === selectedRegion.id;
+                const riskBadge = reg.risiko === 'Sangat Tinggi'
+                  ? 'bg-rose-100 text-rose-800 border-rose-200'
+                  : reg.risiko === 'Tinggi'
+                  ? 'bg-orange-100 text-orange-800 border-orange-200'
+                  : 'bg-amber-100 text-amber-800 border-amber-200';
+
+                return `
+                  <button onclick="selectPreventRegion('${reg.id}')" class="w-full text-left p-3.5 rounded-xl border transition ${
+                    isSelected ? 'border-forest-700 bg-forest-50/70 ring-2 ring-forest-600/20' : 'border-slate-200 hover:bg-slate-50'
+                  }">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-xs sm:text-sm text-slate-900">${reg.nama}</div>
+                        <div class="flex items-center gap-2 mt-1">
+                          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${reg.ekosistem}</span>
+                          <span class="text-[11px] text-slate-500">Skor Bahaya: <strong>${reg.skorRisiko}/100</strong></span>
+                        </div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${riskBadge}">${reg.risiko}</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Adaptive Ecosystem Detail & EWS Indicators (7 cols) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-md bg-forest-800 text-white text-xs font-bold">${selectedRegion.ekosistem}</span>
+                  <span class="text-xs font-mono text-slate-500">${selectedRegion.id}</span>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-1">${selectedRegion.nama}</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Riwayat: ${selectedRegion.riwayatKebakaran}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-xs text-slate-500">Status Kesiapsiagaan</div>
+                <div class="text-sm font-extrabold text-forest-800">${selectedRegion.kesiapan}</div>
+              </div>
+            </div>
+
+            <!-- 2. Early Warning Environmental Indicators -->
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">2. Indikator Cuaca, Kekeringan & Kondisi Lingkungan</h4>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500">Suhu & Kelembapan</div>
+                  <div class="text-sm font-extrabold text-slate-900 mt-0.5">${selectedRegion.suhu} / ${selectedRegion.kelembapan}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500">Tinggi Muka Air (TMA)</div>
+                  <div class="text-sm font-extrabold ${selectedRegion.tma.includes('Kritis') ? 'text-rose-600' : 'text-slate-900'} mt-0.5">${selectedRegion.tma}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500">Hari Tanpa Hujan</div>
+                  <div class="text-sm font-extrabold text-amber-700 mt-0.5">${selectedRegion.hariTanpaHujan}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] text-slate-500">Kecepatan Angin</div>
+                  <div class="text-sm font-extrabold text-slate-900 mt-0.5">${selectedRegion.angin}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Adaptive Recommendation Engine Box -->
+            <div class="p-4 rounded-xl bg-forest-50 border border-forest-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-forest-900 flex items-center gap-1.5">
+                  <i data-lucide="cpu" class="w-4 h-4 text-forest-700"></i> Rekomendasi Tindakan Adaptif Ekosistem (${selectedRegion.ekosistem})
+                </h4>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-forest-800 text-white">SISTEM REKOMENDASI IFM</span>
+              </div>
+              <ul class="space-y-2 text-xs text-forest-950">
+                ${selectedRegion.rekomendasiSistem.map(rec => `
+                  <li class="flex items-start gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-forest-600 shrink-0 mt-0.5"></i>
+                    <span>${rec}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+
+            <!-- 5. Kesiapan Sarana & Prasarana -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div class="p-3 rounded-xl border border-slate-200">
+                <div class="text-[11px] font-bold text-sky-700 flex items-center gap-1 mb-1">
+                  <i data-lucide="droplets" class="w-3.5 h-3.5"></i> Sumber Air
+                </div>
+                <p class="text-xs text-slate-700">${selectedRegion.sumberAir}</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200">
+                <div class="text-[11px] font-bold text-orange-700 flex items-center gap-1 mb-1">
+                  <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Sarana Pemadaman
+                </div>
+                <p class="text-xs text-slate-700">${selectedRegion.peralatan}</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200">
+                <div class="text-[11px] font-bold text-forest-700 flex items-center gap-1 mb-1">
+                  <i data-lucide="users" class="w-3.5 h-3.5"></i> Kelompok Relawan
+                </div>
+                <p class="text-xs text-slate-700">${selectedRegion.kelompokMPA}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Patroli Masyarakat & 4. Edukasi Pembukaan Lahan Tanpa Bakar -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Patroli Masyarakat (7 cols) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-slate-900">3. Jadwal & Log Patroli Masyarakat Peduli Api (MPA)</h3>
+                <p class="text-xs text-slate-500">Pemantauan lapangan rutin mencegah api membesar</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
+                    <th class="py-2.5 px-3">Tanggal</th>
+                    <th class="py-2.5 px-3">Lokasi & Kelompok</th>
+                    <th class="py-2.5 px-3">Hasil / Catatan</th>
+                    <th class="py-2.5 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${appState.patrols.map(p => `
+                    <tr>
+                      <td class="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">${p.tanggal}</td>
+                      <td class="py-2.5 px-3">
+                        <div class="font-semibold text-slate-900">${p.lokasi}</div>
+                        <div class="text-[11px] text-forest-700 font-medium">${p.kelompok}</div>
+                      </td>
+                      <td class="py-2.5 px-3 text-slate-600">${p.temuan}</td>
+                      <td class="py-2.5 px-3">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          p.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : p.status === 'Berlangsung' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                        }">${p.status}</span>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Form Input Patroli -->
+            <form onsubmit="handlePatrolSubmit(event)" class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="clipboard-plus" class="w-4 h-4 text-forest-700"></i> Formulir Laporan Hasil Patroli Masyarakat
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" name="lokasi" required placeholder="Lokasi Patroli (mis: Blok A Gambut Desa...)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-forest-600" />
+                <input type="text" name="kelompok" required placeholder="Nama Kelompok MPA / Relawan" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-forest-600" />
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" name="temuan" required placeholder="Catatan kondisi TMA, vegetasi, atau titik rawan..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-forest-600" />
+                <button type="submit" class="px-4 py-2 rounded-lg bg-forest-800 hover:bg-forest-900 text-white text-xs font-bold transition shrink-0">Simpan Patroli</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 4. Edukasi & Pemberdayaan Petani (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">4. Edukasi & Pemberdayaan Tanpa Bakar (PLTB)</h3>
+              <p class="text-xs text-slate-500">Panduan teknis dan program ekonomi alternatif bagi petani</p>
+            </div>
+
+            <div class="space-y-3">
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div class="flex items-center gap-2 font-bold text-xs text-emerald-900">
+                  <i data-lucide="leaf" class="w-4 h-4 text-emerald-700"></i> Panduan Pembukaan Lahan Tanpa Bakar (PLTB)
+                </div>
+                <p class="text-xs text-slate-700 mt-1">Pemanfaatan biodekomposer untuk mengubah serasah tebasan menjadi pupuk kompos organik dalam 21 hari.</p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200">
+                <div class="flex items-center gap-2 font-bold text-xs text-sky-900">
+                  <i data-lucide="waves" class="w-4 h-4 text-sky-700"></i> Tata Kelola Air & Paludikultur Gambut
+                </div>
+                <p class="text-xs text-slate-700 mt-1">Budidaya komoditas ramah gambut basah (jelutung, sagu, nanas, perikanan rawa) tanpa mengeringkan lahan.</p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                <div class="flex items-center gap-2 font-bold text-xs text-amber-900">
+                  <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-700"></i> Pelatihan Kesiapsiagaan Desa Tangguh Api
+                </div>
+                <p class="text-xs text-slate-700 mt-1">Jadwal terdekat: <strong>12 Des 2026</strong> — Simulasi pengoperasian pompa tekanan tinggi & pemetaan GPS bersama Manggala Agni.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectPreventRegion(regionId) {
+      appState.selectedPreventRegionId = regionId;
+      saveState();
+      renderCurrentPage();
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW C: MODUL RESPOND – PENANGANAN
+    // -------------------------------------------------------------------------
+    function renderRespondView() {
+      const isAdmin = appState.currentRole === 'ADMIN';
+      const respondIncidents = appState.ifmRecords.filter(r => r.statusSiklus === 'RESPOND');
+
+      return `
+        <!-- Top Air Quality & Public Emergency Info Bar (5. Informasi Masyarakat) -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl bg-orange-600 text-white shadow-sm flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-bold uppercase opacity-90">Kejadian Aktif Ditangani</div>
+              <div class="text-2xl font-extrabold mt-0.5">${respondIncidents.length} Lokasi</div>
+              <div class="text-[11px] opacity-90 mt-0.5">Posko Komando Siaga 24 Jam</div>
+            </div>
+            <i data-lucide="flame" class="w-8 h-8 opacity-80"></i>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white border border-amber-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-amber-800 uppercase">Kualitas Udara (ISPU)</span>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">TIDAK SEHAT (142)</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Jabiren Raya, Pulang Pisau</div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Gunakan masker N95 saat beraktivitas di luar ruangan.</p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-sky-800 uppercase">Posko Kesehatan & Evakuasi</span>
+              <i data-lucide="heart-pulse" class="w-4 h-4 text-rose-600"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">3 Puskesmas & 2 Ruang Aman Asap</div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Tabung oksigen & layanan ISPA tersedia gratis.</p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-forest-950 text-white shadow-sm">
+            <div class="text-[11px] font-bold text-emerald-300 uppercase">Call Center Darurat Karhutla</div>
+            <div class="text-xl font-mono font-extrabold mt-1">112 / 0800-1-KARHUTLA</div>
+            <p class="text-[11px] text-slate-300 mt-0.5">Terhubung BPBD, Manggala Agni & Damkar</p>
+          </div>
+        </div>
+
+        <!-- 2. Verifikasi Laporan & 3. Koordinasi Penanganan -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">Verifikasi Laporan & Koordinasi Operasi Pemadaman</h2>
+              <p class="text-xs text-slate-500">
+                ${isAdmin
+                  ? 'Mode Admin Aktif: Gunakan tombol Verifikasi untuk mengerahkan tim, atau tombol Selesaikan Pemadaman untuk meneruskan kejadian ke Modul RESTORE.'
+                  : 'Anda sedang dalam mode non-Admin. Ubah peran di pojok kanan atas menjadi "Admin / Petugas" untuk menguji tombol verifikasi & komando.'}
+              </p>
+            </div>
+            <button onclick="navigateTo('reporting')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Buat Laporan Baru
+            </button>
+          </div>
+
+          <div class="divide-y divide-slate-200">
+            ${appState.ifmRecords.map(rec => {
+              const isRespond = rec.statusSiklus === 'RESPOND';
+              const isWaiting = rec.respondInfo.statusVerifikasi === 'Menunggu Verifikasi';
+              const isVerified = rec.respondInfo.statusVerifikasi === 'Terverifikasi';
+
+              return `
+                <div class="p-5 hover:bg-slate-50/60 transition">
+                  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="space-y-1.5 max-w-3xl">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded bg-forest-900 text-white">${rec.id}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isWaiting ? 'bg-amber-100 text-amber-800 border border-amber-300' :
+                          isVerified ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
+                          'bg-rose-100 text-rose-800'
+                        }">Verifikasi: ${rec.respondInfo.statusVerifikasi}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isRespond ? 'bg-orange-100 text-orange-800 border border-orange-300' : 'bg-teal-100 text-teal-800 border border-teal-300'
+                        }">Status: ${rec.respondInfo.statusPemadaman}</span>
+                        <span class="text-xs text-slate-400 font-mono">${rec.respondInfo.waktuLaporan}</span>
+                      </div>
+
+                      <h3 class="text-sm sm:text-base font-bold text-slate-900">${rec.lokasi} <span class="text-xs font-normal text-slate-500">(${rec.ekosistem} • ${rec.koordinat})</span></h3>
+                      <p class="text-xs text-slate-700 bg-slate-100/80 p-2.5 rounded-lg border border-slate-200/80">
+                        <strong>Laporan (${rec.respondInfo.pelapor}):</strong> "${rec.respondInfo.deskripsi}"
+                      </p>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
+                        <div><span class="text-slate-500">Instansi:</span> <strong class="text-slate-800">${rec.respondInfo.instansiDitugaskan}</strong></div>
+                        <div><span class="text-slate-500">Tim Lapangan:</span> <strong class="text-slate-800">${rec.respondInfo.timDikerahkan}</strong></div>
+                        <div><span class="text-slate-500">Mobilisasi:</span> <strong class="text-forest-800">${rec.respondInfo.statusMobilisasi}</strong></div>
+                      </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <button onclick="openIFMModal('${rec.id}')" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i data-lucide="git-merge" class="w-3.5 h-3.5"></i> Timeline IFM
+                      </button>
+
+                      ${isAdmin && isRespond && isWaiting ? `
+                        <button onclick="verifyIncident('${rec.id}', true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                          <i data-lucide="check" class="w-4 h-4"></i> Verifikasi & Kerahkan Tim
+                        </button>
+                        <button onclick="verifyIncident('${rec.id}', false)" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                          Tolak
+                        </button>
+                      ` : ''}
+
+                      ${isAdmin && isRespond && isVerified ? `
+                        <button onclick="completeExtinguishing('${rec.id}')" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                          <i data-lucide="check-circle-2" class="w-4 h-4"></i> Selesaikan Pemadaman → Restore
+                        </button>
+                      ` : ''}
+
+                      ${!isRespond ? `
+                        <button onclick="navigateTo('restore')" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold flex items-center gap-1.5 transition">
+                          <i data-lucide="sprout" class="w-4 h-4"></i> Lihat di Restore
+                        </button>
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- 4. Emergency Mapping Tactical View -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">4. Emergency Mapping — Peta Taktis Operasi Pemadaman</h3>
+              <p class="text-xs text-slate-500">Menampilkan titik api aktif, radius dampak asap, sumber air terdekat, posko kesehatan & jalur evakuasi.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium">
+              <span class="flex items-center gap-1 text-orange-700"><span class="w-2.5 h-2.5 rounded-full bg-orange-600"></span> Titik Kebakaran</span>
+              <span class="flex items-center gap-1 text-sky-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Embung / Sumber Air</span>
+              <span class="flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Posko Kesehatan</span>
+              <span class="flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Titik Evakuasi</span>
+            </div>
+          </div>
+
+          <div class="relative rounded-xl bg-slate-900 border border-slate-800 p-4 overflow-hidden">
+            ${renderIndonesiaSVGMap(respondIncidents.length ? respondIncidents : appState.ifmRecords, false, true)}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW D: MODUL RESTORE – PEMULIHAN
+    // -------------------------------------------------------------------------
+    function renderRestoreView() {
+      const restoredIncidents = appState.ifmRecords.filter(r => r.statusSiklus === 'RESTORE' && r.restoreInfo);
+      const totalPlanted = restoredIncidents.reduce((sum, r) => sum + r.restoreInfo.bibitDitanam, 0);
+      const totalSurvived = restoredIncidents.reduce((sum, r) => sum + r.restoreInfo.bibitBertahan, 0);
+      const avgSurvival = totalPlanted > 0 ? Math.round((totalSurvived / totalPlanted) * 100) : 0;
+
+      return `
+        <!-- Recovery Tracker Summary KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-teal-200 shadow-sm">
+            <div class="text-xs font-semibold text-teal-800">Wilayah dalam Rehabilitasi</div>
+            <div class="text-2xl font-extrabold text-teal-700 mt-1">${restoredIncidents.length} Lokasi Terhubung</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Otomatis terintegrasi dari kejadian padam</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Total Bibit Lokal Ditanam</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalPlanted.toLocaleString('id-ID')} <span class="text-xs font-normal text-slate-500">Bibit</span></div>
+            <div class="text-[11px] text-emerald-700 font-medium mt-0.5">Jelutung, Pulai Rawa, Meranti, Pinang</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Tanaman Bertahan Hidup</div>
+            <div class="text-2xl font-extrabold text-forest-800 mt-1">${totalSurvived.toLocaleString('id-ID')} <span class="text-xs font-bold text-emerald-600">(${avgSurvival}%)</span></div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Melampaui standar keberhasilan 80%</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Keluarga Penerima Manfaat</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">70 KK</div>
+            <div class="text-[11px] text-teal-700 font-medium mt-0.5">Program Paludikultur & Agroforestri</div>
+          </div>
+        </div>
+
+        <!-- 1. Pemetaan Kerusakan, 2. Program Rehabilitasi, 3. Recovery Tracker & 4. Pemulihan Sosial Ekonomi -->
+        <div class="space-y-5">
+          ${restoredIncidents.map(rec => {
+            const rInfo = rec.restoreInfo;
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-teal-950 text-white flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-200 border border-teal-400/30 font-mono text-xs font-bold">${rec.id}</span>
+                      <span class="px-2 py-0.5 rounded bg-white/10 text-white text-xs font-semibold">${rec.ekosistem}</span>
+                      <span class="text-xs text-teal-200">Luas Terbakar: <strong>${rec.luasTerdampakHa} Ha</strong></span>
+                    </div>
+                    <h3 class="text-base font-bold mt-1">${rInfo.namaProgram}</h3>
+                    <p class="text-xs text-slate-300">${rec.lokasi}</p>
+                  </div>
+                  <button onclick="openIFMModal('${rec.id}')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                    <i data-lucide="history" class="w-4 h-4"></i> Lihat Jejak Pra → Pasca
+                  </button>
+                </div>
+
+                <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <!-- Damage & Ecological Assessment (4 cols) -->
+                  <div class="lg:col-span-4 space-y-3 border-b lg:border-b-0 lg:border-r border-slate-200 pb-4 lg:pb-0 lg:pr-5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Pemetaan Kerusakan Ekosistem</h4>
+                    <div class="text-xs space-y-2 text-slate-700">
+                      <p><span class="font-semibold text-slate-900">Tingkat Kerusakan:</span> ${rec.tingkatKerusakan}</p>
+                      <p><span class="font-semibold text-slate-900">Kondisi Vegetasi:</span> ${rec.kondisiVegetasi}</p>
+                      <p><span class="font-semibold text-slate-900">Dampak Masyarakat:</span> ${rec.dampakMasyarakat}</p>
+                    </div>
+                  </div>
+
+                  <!-- Recovery Tracker Progress (4 cols) -->
+                  <div class="lg:col-span-4 space-y-3 border-b lg:border-b-0 lg:border-r border-slate-200 pb-4 lg:pb-0 lg:pr-5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">2 & 3. Recovery Tracker Vegetasi</h4>
+                    <p class="text-xs font-semibold text-teal-900">${rInfo.jenisIntervensi}</p>
+                    
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-600">Survival Rate Tanaman</span>
+                        <span class="font-bold text-teal-700">${rInfo.bibitBertahan.toLocaleString('id-ID')} / ${rInfo.bibitDitanam.toLocaleString('id-ID')} (${rInfo.persenKeberhasilan}%)</span>
+                      </div>
+                      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="bg-teal-600 h-full rounded-full" style="width: ${rInfo.persenKeberhasilan}%"></div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                      <span>Tutupan Vegetasi:</span>
+                      <span class="font-mono font-bold text-slate-800">${rInfo.tutupanVegetasiAwal} → <strong class="text-emerald-700">${rInfo.tutupanVegetasiKini}</strong></span>
+                    </div>
+                  </div>
+
+                  <!-- Socio-Economic Recovery (4 cols) -->
+                  <div class="lg:col-span-4 space-y-3">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">4. Pemulihan Sosial Ekonomi</h4>
+                    <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-slate-800 space-y-1.5">
+                      <div class="font-bold text-emerald-900 flex items-center gap-1.5">
+                        <i data-lucide="hand-heart" class="w-4 h-4 text-emerald-700"></i> Bantuan & Mata Pencaharian
+                      </div>
+                      <p>${rInfo.pemulihanEkonomi}</p>
+                    </div>
+                    <div class="text-[11px] text-slate-500">
+                      <strong>Catatan Monev:</strong> ${rInfo.evaluasi}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Form Tambah / Perbarui Program Rehabilitasi -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-bold text-sm text-slate-900 mb-1">Tambah / Perbarui Program Rehabilitasi Terhubung IFM</h3>
+          <p class="text-xs text-slate-500 mb-4">Pilih ID kejadian untuk menambahkan intervensi pemulihan ekosistem dan bantuan sosial ekonomi.</p>
+
+          <form onsubmit="handleRehabSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">ID Kejadian IFM</label>
+              <select name="ifmId" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+                ${appState.ifmRecords.map(r => `<option value="${r.id}">${r.id} — ${r.kabupaten} (${r.ekosistem})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Program Rehabilitasi</label>
+              <input type="text" name="namaProgram" required placeholder="Contoh: Rewetting & Agroforestri Blok B" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Target Penanaman (Bibit)</label>
+              <input type="number" name="bibitDitanam" required value="2500" min="100" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Bantuan Sosial Ekonomi</label>
+              <div class="flex gap-2">
+                <input type="text" name="pemulihanEkonomi" required placeholder="Bantuan bibit produktif / lebah madu" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shrink-0 transition">Simpan</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW E: PELAPORAN MASYARAKAT
+    // -------------------------------------------------------------------------
+    function renderReportingView() {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Citizen Fire Report Form (6 cols) -->
+          <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+                <i data-lucide="flame" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-base text-slate-900">Formulir Pelaporan Kebakaran Hutan & Lahan</h2>
+                <p class="text-xs text-slate-500">Laporan Anda langsung terhubung ke Posko Verifikasi BPBD & Manggala Agni</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleFireReportSubmit(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Nama Pelapor *</label>
+                  <input type="text" name="pelapor" required placeholder="Nama lengkap / Kelompok MPA" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Provinsi *</label>
+                  <select name="provinsi" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <option value="Riau">Riau</option>
+                    <option value="Kalimantan Tengah">Kalimantan Tengah</option>
+                    <option value="Sumatera Selatan">Sumatera Selatan</option>
+                    <option value="Kalimantan Barat">Kalimantan Barat</option>
+                    <option value="Jambi">Jambi</option>
+                    <option value="Kalimantan Selatan">Kalimantan Selatan</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Kejadian (Desa, Kecamatan, Kabupaten) *</label>
+                <input type="text" name="lokasi" required placeholder="Contoh: Desa Karya Makmur, Kec. Pelalawan, Kab. Pelalawan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Ekosistem Terdampak *</label>
+                  <select name="ekosistem" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <option value="Gambut">Lahan Gambut</option>
+                    <option value="Hutan Mineral">Hutan Mineral</option>
+                    <option value="Perkebunan">Perkebunan</option>
+                    <option value="Padang Rumput & Lahan Terbuka">Padang Rumput & Lahan Terbuka</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Koordinat GPS (Otomatis / Manual)</label>
+                  <input type="text" name="koordinat" value="0.3125° N, 101.8420° E" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono bg-slate-50 focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Kondisi Kebakaran *</label>
+                <textarea name="deskripsi" rows="3" required placeholder="Jelaskan warna asap, perkiraan luas api, arah angin, dan kedekatan dengan pemukiman atau sumber air..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Foto Bukti Lapangan</label>
+                <input type="file" name="fotoBukti" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-forest-50 file:text-forest-800 hover:file:bg-forest-100 border border-slate-200 rounded-xl p-1.5" />
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2">
+                <i data-lucide="send" class="w-4 h-4"></i> Kirim Laporan Darurat ke Sistem IFM
+              </button>
+            </form>
+          </div>
+
+          <!-- Status Tracking & Citizen Reporting Guide (6 cols) -->
+          <div class="lg:col-span-6 space-y-6">
+            <div class="bg-forest-950 text-white rounded-2xl p-6 space-y-3">
+              <h3 class="font-bold text-sm text-emerald-300 uppercase tracking-wider">Alur Otomatis Setelah Anda Melapor</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <div class="text-xs font-bold text-orange-300">1. ID Kejadian Unik</div>
+                  <p class="text-[11px] text-slate-300 mt-1">Sistem membuat kode IFM otomatis untuk pelacakan transparan.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <div class="text-xs font-bold text-emerald-300">2. Verifikasi Cepat</div>
+                  <p class="text-[11px] text-slate-300 mt-1">Petugas memverifikasi & mengerahkan BPBD / Manggala Agni.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <div class="text-xs font-bold text-teal-300">3. Pasca-Pemadaman</div>
+                  <p class="text-[11px] text-slate-300 mt-1">Lahan terbakar otomatis masuk daftar program rehabilitasi.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 mb-3">Riwayat Pelaporan Terkini</h3>
+              <div class="space-y-3">
+                ${appState.ifmRecords.map(r => `
+                  <div class="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs font-bold text-forest-800">${r.id}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${r.ekosistem}</span>
+                      </div>
+                      <div class="text-xs font-bold text-slate-900 mt-1">${r.lokasi}</div>
+                      <div class="text-[11px] text-slate-500">Pelapor: ${r.respondInfo.pelapor} • Status: <strong>${r.respondInfo.statusVerifikasi}</strong></div>
+                    </div>
+                    <button onclick="openIFMModal('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold shrink-0">Lacak</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW F: KOMUNITAS DAN RELAWAN
+    // -------------------------------------------------------------------------
+    function renderCommunityView() {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Volunteer Directory & MPA Groups (8 cols) -->
+          <div class="lg:col-span-8 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="font-bold text-base text-slate-900">Jejaring Masyarakat Peduli Api (MPA) & Brigade Pemuda Desa</h2>
+                  <p class="text-xs text-slate-500">Kontribusi relawan dalam patroli pencegahan, pemadaman dini, dan penanaman pemulihan.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">86 Kelompok MPA Aktif</span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                      <th class="py-3 px-3">Nama Relawan</th>
+                      <th class="py-3 px-3">Kelompok / Peran</th>
+                      <th class="py-3 px-3">Wilayah</th>
+                      <th class="py-3 px-3">Kontribusi Patroli</th>
+                      <th class="py-3 px-3">Poin Insentif Hijau</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${appState.volunteers.map(v => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-3 font-bold text-slate-900">${v.nama}</td>
+                        <td class="py-3 px-3 text-slate-700">${v.peran}</td>
+                        <td class="py-3 px-3 text-slate-600">${v.daerah}</td>
+                        <td class="py-3 px-3 font-mono font-semibold text-forest-800">${v.patroliCount} Kegiatan</td>
+                        <td class="py-3 px-3">
+                          <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-mono font-bold text-[11px]">★ ${v.poinInsentif} Poin</span>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Program Insentif Pencegahan & Pelatihan -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+                <div class="flex items-center gap-2 text-forest-800 font-bold text-sm">
+                  <i data-lucide="award" class="w-5 h-5 text-amber-500"></i> Skema Insentif Desa Bebas Api
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  Kelompok MPA dan desa yang berhasil mempertahankan status <strong>Zero Hotspot</strong> selama musim kemarau memperoleh dana hibah sarana pertanian tanpa bakar dan bantuan bibit agroforestri.
+                </p>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+                <div class="flex items-center gap-2 text-forest-800 font-bold text-sm">
+                  <i data-lucide="calendar-check" class="w-5 h-5 text-emerald-600"></i> Jadwal Pelatihan Terdekat
+                </div>
+                <ul class="text-xs text-slate-600 space-y-1">
+                  <li>• <strong>10 Des 2026:</strong> Operasional Pompa & Pemetaan Drone MPA</li>
+                  <li>• <strong>15 Des 2026:</strong> Teknik Pembasahan Gambut & Sekat Kanal</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Volunteer Registration Form (4 cols) -->
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit">
+            <h3 class="font-bold text-base text-slate-900 mb-1">Registrasi Relawan Baru</h3>
+            <p class="text-xs text-slate-500 mb-4">Bergabung sebagai relawan MPA, Brigade Pemuda Desa, atau Pemantau Lingkungan.</p>
+
+            <form onsubmit="handleVolunteerSubmit(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+                <input type="text" name="nama" required placeholder="Masukkan nama lengkap" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-forest-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Kelompok *</label>
+                <select name="peran" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-forest-600">
+                  <option value="Anggota Masyarakat Peduli Api (MPA)">Masyarakat Peduli Api (MPA)</option>
+                  <option value="Brigade Pemuda Desa">Brigade Pemuda Desa</option>
+                  <option value="Kelompok Tani Tanpa Bakar">Kelompok Tani Tanpa Bakar</option>
+                  <option value="Relawan Rehabilitasi Ekosistem">Relawan Rehabilitasi Ekosistem</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Kabupaten / Provinsi *</label>
+                <input type="text" name="daerah" required placeholder="Contoh: Kab. Pelalawan, Riau" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-forest-600" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-bold transition shadow-sm">
+                Daftar Sebagai Relawan
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW G: PETA SEBARAN KARHUTLA (INTERACTIVE GIS HUB)
+    // -------------------------------------------------------------------------
+    function renderMapView() {
+      const f = appState.mapFilters;
+      const filteredRecords = appState.ifmRecords.filter(r => {
+        if (f.provinsi !== 'ALL' && r.provinsi !== f.provinsi) return false;
+        if (f.ekosistem !== 'ALL' && r.ekosistem !== f.ekosistem) return false;
+        if (f.risiko !== 'ALL' && r.tingkatRisiko !== f.risiko) return false;
+        if (f.status !== 'ALL' && r.statusSiklus !== f.status) return false;
+        return true;
+      });
+
+      return `
+        <!-- Filter Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Provinsi</label>
+              <select onchange="updateMapFilter('provinsi', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                <option value="ALL" ${f.provinsi === 'ALL' ? 'selected' : ''}>Semua Provinsi</option>
+                <option value="Riau" ${f.provinsi === 'Riau' ? 'selected' : ''}>Riau</option>
+                <option value="Kalimantan Tengah" ${f.provinsi === 'Kalimantan Tengah' ? 'selected' : ''}>Kalimantan Tengah</option>
+                <option value="Sumatera Selatan" ${f.provinsi === 'Sumatera Selatan' ? 'selected' : ''}>Sumatera Selatan</option>
+                <option value="Kalimantan Barat" ${f.provinsi === 'Kalimantan Barat' ? 'selected' : ''}>Kalimantan Barat</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Jenis Ekosistem</label>
+              <select onchange="updateMapFilter('ekosistem', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                <option value="ALL" ${f.ekosistem === 'ALL' ? 'selected' : ''}>Semua Ekosistem</option>
+                <option value="Gambut" ${f.ekosistem === 'Gambut' ? 'selected' : ''}>Lahan Gambut</option>
+                <option value="Perkebunan" ${f.ekosistem === 'Perkebunan' ? 'selected' : ''}>Perkebunan</option>
+                <option value="Padang Rumput & Lahan Terbuka" ${f.ekosistem === 'Padang Rumput & Lahan Terbuka' ? 'selected' : ''}>Padang Rumput & Lahan Terbuka</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tingkat Risiko</label>
+              <select onchange="updateMapFilter('risiko', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                <option value="ALL" ${f.risiko === 'ALL' ? 'selected' : ''}>Semua Tingkat Risiko</option>
+                <option value="Sangat Tinggi" ${f.risiko === 'Sangat Tinggi' ? 'selected' : ''}>Sangat Tinggi</option>
+                <option value="Tinggi" ${f.risiko === 'Tinggi' ? 'selected' : ''}>Tinggi</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Status Siklus</label>
+              <select onchange="updateMapFilter('status', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium">
+                <option value="ALL" ${f.status === 'ALL' ? 'selected' : ''}>Semua Tahapan</option>
+                <option value="RESPOND" ${f.status === 'RESPOND' ? 'selected' : ''}>Kebakaran Aktif (RESPOND)</option>
+                <option value="RESTORE" ${f.status === 'RESTORE' ? 'selected' : ''}>Wilayah Rehabilitasi (RESTORE)</option>
+              </select>
+            </div>
+
+            <div class="flex items-end">
+              <button onclick="resetMapFilters()" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                Reset Filter (${filteredRecords.length} Titik)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Interactive Map Canvas + Side Layer Inspector -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 bg-slate-900 rounded-2xl border border-slate-800 p-4 shadow-lg flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800 text-xs text-slate-300">
+              <span class="font-bold text-white flex items-center gap-2">
+                <i data-lucide="compass" class="w-4 h-4 text-emerald-400"></i> Peta Spasial Operasional KIMS (Klik Titik untuk Detail IFM)
+              </span>
+              <span class="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30">PEMANTAUAN SPASIAL</span>
+            </div>
+
+            <div class="my-3">
+              ${renderIndonesiaSVGMap(filteredRecords, false, true)}
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Kebakaran Aktif (RESPOND)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-teal-400 inline-block"></span> Rehabilitasi (RESTORE)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Sumber Air / Embung</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> Posko Petugas / MPA</span>
+            </div>
+          </div>
+
+          <!-- Filtered Spatial List (4 cols) -->
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 max-h-[600px] overflow-y-auto">
+            <h3 class="font-bold text-sm text-slate-900">Daftar Titik Terfilter (${filteredRecords.length})</h3>
+            ${filteredRecords.length === 0 ? `
+              <div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
+                Tidak ada titik kejadian yang sesuai dengan kombinasi filter saat ini.
+              </div>
+            ` : filteredRecords.map(r => `
+              <div class="p-3.5 rounded-xl border border-slate-200 hover:border-forest-500 transition space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-xs font-bold text-forest-800">${r.id}</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
+                    r.statusSiklus === 'RESPOND' ? 'bg-orange-100 text-orange-800' : 'bg-teal-100 text-teal-800'
+                  }">${r.statusSiklus}</span>
+                </div>
+                <div class="text-xs font-bold text-slate-900">${r.lokasi}</div>
+                <div class="text-[11px] text-slate-500">Ekosistem: <strong>${r.ekosistem}</strong> • Luas: ${r.luasTerdampakHa} Ha</div>
+                <button onclick="openIFMModal('${r.id}')" class="w-full py-1.5 rounded-lg bg-forest-50 hover:bg-forest-100 text-forest-800 text-xs font-bold transition">
+                  Buka Siklus Lengkap IFM
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateMapFilter(key, val) {
+      appState.mapFilters[key] = val;
+      saveState();
+      renderCurrentPage();
+    }
+
+    function resetMapFilters() {
+      appState.mapFilters = { provinsi: 'ALL', ekosistem: 'ALL', risiko: 'ALL', status: 'ALL' };
+      saveState();
+      renderCurrentPage();
+    }
+
+    // Reusable Illustrative Indonesia SVG Map Component
+    function renderIndonesiaSVGMap(records, compact = false, showInfra = false) {
+      return `
+        <svg viewBox="0 0 100 68" class="w-full ${compact ? 'h-48' : 'h-72 sm:h-96'} select-none">
+          <!-- Grid lines -->
+          <g stroke="#1e293b" stroke-width="0.2">
+            <line x1="0" y1="17" x2="100" y2="17" />
+            <line x1="0" y1="34" x2="100" y2="34" />
+            <line x1="0" y1="51" x2="100" y2="51" />
+            <line x1="25" y1="0" x2="25" y2="68" />
+            <line x1="50" y1="0" x2="50" y2="68" />
+            <line x1="75" y1="0" x2="75" y2="68" />
+          </g>
+
+          <!-- Stylized Archipelago Silhouette (Sumatra, Kalimantan, Java, Sulawesi, Papua) -->
+          <g fill="#14532d" stroke="#22c55e" stroke-width="0.35" opacity="0.85">
+            <!-- Sumatra -->
+            <path d="M 10,25 L 18,32 L 28,48 L 32,62 L 26,64 L 16,46 L 8,30 Z" />
+            <!-- Kalimantan -->
+            <path d="M 38,34 L 52,30 L 60,40 L 57,56 L 44,58 L 36,48 Z" />
+            <!-- Java -->
+            <path d="M 34,64 L 54,65 L 55,67 L 34,66 Z" />
+            <!-- Sulawesi -->
+            <path d="M 63,38 L 71,37 L 69,48 L 73,56 L 65,57 L 63,47 Z" />
+            <!-- Papua -->
+            <path d="M 80,44 L 96,47 L 97,61 L 84,59 L 79,50 Z" />
+          </g>
+
+          <!-- Water Sources & Command Posts (when enabled) -->
+          ${showInfra ? `
+            <g>
+              <circle cx="21" cy="40" r="1" fill="#38bdf8" />
+              <circle cx="46" cy="52" r="1" fill="#38bdf8" />
+              <circle cx="27" cy="58" r="1" fill="#38bdf8" />
+              <rect x="24" y="44" width="1.6" height="1.6" fill="#4ade80" rx="0.3" />
+              <rect x="50" y="51" width="1.6" height="1.6" fill="#4ade80" rx="0.3" />
+            </g>
+          ` : ''}
+
+          <!-- Dynamic IFM Incident Markers -->
+          ${records.map(r => {
+            const isActive = r.statusSiklus === 'RESPOND';
+            const fill = isActive ? '#f97316' : '#2dd4bf';
+            return `
+              <g class="cursor-pointer" onclick="openIFMModal('${r.id}')">
+                ${isActive ? `<circle cx="${r.mapX}" cy="${r.mapY}" r="3.2" fill="#f97316" class="hotspot-pulse" />` : ''}
+                <circle cx="${r.mapX}" cy="${r.mapY}" r="1.8" fill="${fill}" stroke="#ffffff" stroke-width="0.4" />
+                ${!compact ? `
+                  <text x="${r.mapX + 2.4}" y="${r.mapY + 0.8}" fill="#f8fafc" font-size="2.3" font-family="JetBrains Mono" font-weight="bold">${r.id}</text>
+                ` : ''}
+              </g>
+            `;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW H: DATA DAN ANALISIS
+    // -------------------------------------------------------------------------
+    function renderAnalyticsView() {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Ecosystem Vulnerability Breakdown -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-bold text-base text-slate-900">Analisis Kerentanan Berdasarkan Karakteristik Ekosistem</h2>
+                <p class="text-xs text-slate-500">Distribusi luas terbakar dan tingkat kesulitan pemadaman</p>
+              </div>
+              <span class="text-[10px] font-mono bg-forest-50 text-forest-800 px-2 py-0.5 rounded border border-forest-200 font-bold">ANALISIS EKOSISTEM</span>
+            </div>
+              <span class="text-[10px] font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">DEMO DATA</span>
+            </div>
+
+            <div class="space-y-4 pt-2">
+              ${[
+                { name: 'Lahan Gambut', share: 62, avgDuration: '38 Jam', focus: 'Api bawah permukaan (smoldering), butuh pembasahan & sekat kanal.', color: 'bg-rose-600' },
+                { name: 'Padang Rumput & Lahan Terbuka', share: 19, avgDuration: '9 Jam', focus: 'Penjalaran cepat dipicu angin, butuh sekat bakar & pemangkasan biomassa.', color: 'bg-orange-500' },
+                { name: 'Perkebunan & Lahan Budidaya', share: 12, avgDuration: '12 Jam', focus: 'Pengawasan pembukaan lahan tanpa bakar (PLTB) & embung kebun.', color: 'bg-amber-500' },
+                { name: 'Hutan Mineral', share: 7, avgDuration: '16 Jam', focus: 'Patroli batas kawasan & regenerasi tegakan pohon asli.', color: 'bg-emerald-600' }
+              ].map(e => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-900">${e.name}</span>
+                    <span class="font-mono font-bold text-slate-700">${e.share}% Kejadian • Rata-rata Padam: ${e.avgDuration}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div class="${e.color} h-full rounded-full" style="width: ${e.share}%"></div>
+                  </div>
+                  <p class="text-[11px] text-slate-600">${e.focus}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Impact of Early Community Reporting -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">Efektivitas Integrasi Masyarakat & Patroli MPA</h2>
+              <p class="text-xs text-slate-500">Perbandingan rata-rata luas kebakaran sebelum vs sesudah pelaporan dini KIMS</p>
+
+              <div class="grid grid-cols-2 gap-4 my-5">
+                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+                  <div class="text-xs font-semibold text-rose-800">Tanpa Deteksi Dini MPA</div>
+                  <div class="text-2xl font-extrabold text-rose-700 mt-1">64.5 Ha</div>
+                  <div class="text-[11px] text-rose-700 mt-0.5">Rata-rata luas per kejadian</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                  <div class="text-xs font-semibold text-emerald-800">Dengan Pelaporan KIMS</div>
+                  <div class="text-2xl font-extrabold text-emerald-700 mt-1">16.2 Ha</div>
+                  <div class="text-[11px] text-emerald-700 mt-0.5">Reduksi luas terbakar -74.8%</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-forest-950 text-white space-y-2">
+              <div class="text-xs font-bold text-emerald-300 uppercase">Insight Analitik Sistem</div>
+              <p class="text-xs text-slate-200 leading-relaxed">
+                Kecepatan verifikasi laporan di bawah <strong>15 menit</strong> yang dikombinasikan dengan kesiapan embung desa mampu menekan eskalasi kebakaran lahan gambut secara signifikan.
+              </p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW I: MONITORING DAN EVALUASI (MONEV)
+    // -------------------------------------------------------------------------
+    function renderMonevView() {
+      return `
+        <div class="space-y-6">
+          <!-- Evaluation Scorecard -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-emerald-700">Capaian Tahap PREVENT</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">92% Patroli Terlaksana</div>
+              <p class="text-xs text-slate-500 mt-1">Seluruh desa prioritas gambut telah memiliki peta sumber air & rekomendasi adaptif.</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-orange-700">Capaian Tahap RESPOND</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">14 Menit Waktu Respon</div>
+              <p class="text-xs text-slate-500 mt-1">Rata-rata waktu verifikasi laporan masyarakat hingga mobilisasi tim lapangan.</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-teal-700">Capaian Tahap RESTORE</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">90.5% Survival Bibit</div>
+              <p class="text-xs text-slate-500 mt-1">Integrasi pemulihan hidrologi gambut & pendampingan ekonomi warga terdampak.</p>
+            </div>
+          </div>
+
+          <!-- Before vs After Rehabilitation Documentation -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-bold text-base text-slate-900">Dokumentasi Evaluasi Kondisi Sebelum & Sesudah Rehabilitasi</h2>
+                <p class="text-xs text-slate-500">Umpan balik hasil evaluasi menjadi dasar pembaruan strategi pencegahan musim berikutnya.</p>
+              </div>
+              <span class="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded font-bold">AUDIT SIKLUS IFM</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Before -->
+              <div class="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-md bg-rose-600 text-white text-xs font-bold">SEBELUM REHABILITASI (H+2 Pasca Kebakaran)</span>
+                  <span class="font-mono text-xs text-slate-500">IFM-2026-001</span>
+                </div>
+                <div class="h-40 rounded-xl bg-gradient-to-br from-stone-800 via-stone-700 to-amber-950 p-4 flex flex-col justify-end text-white relative overflow-hidden">
+                  <div class="text-xs font-bold">Desa Rimbo Panjang • Tutupan Vegetasi 18%</div>
+                  <div class="text-[11px] text-stone-300">Lahan gambut kering dengan TMA -85 cm & sisa tunggak terbakar.</div>
+                </div>
+                <p class="text-xs text-slate-700"><strong>Temuan Awal:</strong> Kanal terbuka menyebabkan gambut mudah terbakar hingga kedalaman 50 cm.</p>
+              </div>
+
+              <!-- After -->
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-md bg-emerald-700 text-white text-xs font-bold">SESUDAH REHABILITASI (Pemantauan Berjalan)</span>
+                  <span class="font-mono text-xs text-slate-500">REHAB-2026-01</span>
+                </div>
+                <div class="h-40 rounded-xl bg-gradient-to-br from-forest-900 via-emerald-800 to-teal-700 p-4 flex flex-col justify-end text-white relative overflow-hidden">
+                  <div class="text-xs font-bold">Desa Rimbo Panjang • Tutupan Vegetasi 64%</div>
+                  <div class="text-[11px] text-emerald-100">4 Sekat kanal aktif (TMA naik ke -32 cm) + 4.450 bibit jelutung tumbuh sehat.</div>
+                </div>
+                <p class="text-xs text-slate-700"><strong>Pembaruan Strategi PREVENT:</strong> Sekat kanal permanen dimasukkan ke peta kesiapan sarana desa.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateRoleBanner();
+      updateSidebarBadges();
+      navigateTo(appState.currentPage || 'dashboard');
+    });
+  </script>
+</body>
+</html>
